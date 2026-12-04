@@ -59,6 +59,12 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .nav a{padding:8px 14px;border-radius:999px;text-decoration:none;color:#EAF6F1;font-weight:600}
 .nav a.active{background:#fff;color:#0F4C46}
 .nav a.login-pill{background:var(--peach);color:#1F2A26;font-weight:700}
+/* Portal Login pill in the header's first row (separate from the nav):
+   on desktop it sits at the right end of the same top row, after the nav
+   links; on phones it stays in that first row next to the Theme button,
+   so it is always visible without swiping. */
+.header-login{display:inline-flex;align-items:center;flex:0 0 auto;padding:8px 14px;border-radius:999px;background:var(--peach);color:#1F2A26;font-weight:700;text-decoration:none;white-space:nowrap}
+.header-login.active{box-shadow:0 0 0 2px #fff inset}
 .theme-btn{margin-left:6px}
 .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 32px}
 .hero{border-radius:0;padding:56px 26px 48px;background:transparent;color:#fff;box-shadow:none;text-align:center}
@@ -120,13 +126,19 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
   .form-row{grid-template-columns:1fr}
   /* 3. Top nav stays visible on phones too, as a second header row:
      a straight horizontal row (Home, Reviews, Admission, Instagram,
-     Tutors, About, Portal Login →) that scrolls sideways if it does not
-     fit — every item reachable by swiping, nothing cut off. */
+     Tutors, About) that scrolls sideways if it does not fit — every
+     item reachable by swiping, nothing cut off. Portal Login is NOT in
+     this row: it lives in the first header row (see .header-login below)
+     so it is always visible without swiping. */
   .topbar{flex-wrap:wrap}
   .nav{display:flex;order:3;flex:0 0 100%;margin-left:0;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .nav::-webkit-scrollbar{display:none}
   .nav a{flex:0 0 auto;white-space:nowrap;font-size:13px;padding:7px 10px}
-  .nav a.login-pill{flex:0 0 auto}
+  /* Portal Login stays in the first header row, at the top right next
+     to the Theme icon button — never scrolled off. Brand takes the
+     remaining space and pushes both to the right. */
+  .header-login{order:2;font-size:13px;padding:7px 11px}
+  .theme-btn{order:2}
   /* 5. Compact header: smaller logo/title, icon-only Theme button */
   .topbar{gap:8px;padding:8px 12px}
   .brand{gap:8px;flex:1 1 auto;min-width:0}
@@ -163,4 +175,7 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
   .hero .cta-row a button{width:100%}
   .brand-name{font-size:17px}
   .nav a{font-size:12px;padding:7px 9px}
+  /* Keep the always-visible Portal Login pill compact on narrow phones
+     so brand + login + theme icon all fit on the first header row. */
+  .header-login{font-size:12px;padding:7px 9px}
 }

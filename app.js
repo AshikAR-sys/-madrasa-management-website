@@ -57,17 +57,22 @@ function studentById(id){ return db.students.find(s=>s.id===id); }
 function tutorByName(n){ return db.tutors.find(t=>t.name.toLowerCase()===String(n||'').trim().toLowerCase()); }
 
 /* ---------- Routing ---------- */
-/* Top nav carries every public page, on every screen size (the old bottom
-   mobile bar is gone): Home, Reviews, Admission, Instagram, Tutors, About,
-   then Portal Login at the right end as the peach pill. */
-const TOP_NAV_PAGES=[['home','Home'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About'],['login','Portal Login →']];
+/* Top nav carries the public pages, on every screen size (the old bottom
+   mobile bar is gone): Home, Reviews, Admission, Instagram, Tutors, About.
+   Portal Login is NOT in the scrolling nav — it is a separate peach pill
+   in the header's first row (see index.html #headerLogin) so it is always
+   visible on phones without swiping. On desktop it sits at the right end
+   of the same top row, exactly as before. */
+const TOP_NAV_PAGES=[['home','Home'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
 function renderNav(){
   const cur=(location.hash||'#/home').replace('#/','').split('/')[0];
   const topHtml=TOP_NAV_PAGES.map(([k,label])=>{
-    const cls=[cur===k?'active':'', k==='login'?'login-pill':''].filter(Boolean).join(' ');
+    const cls=[cur===k?'active':''].filter(Boolean).join(' ');
     return `<a href="#/${k}" class="${cls}">${label}</a>`;
   }).join('');
   $('#topNav').innerHTML=topHtml;
+  const hl=document.getElementById('headerLogin');
+  if(hl) hl.classList.toggle('active', cur==='login');
 }
 function route(){
   renderNav();
