@@ -57,16 +57,17 @@ function studentById(id){ return db.students.find(s=>s.id===id); }
 function tutorByName(n){ return db.tutors.find(t=>t.name.toLowerCase()===String(n||'').trim().toLowerCase()); }
 
 /* ---------- Routing ---------- */
-const PUBLIC_PAGES=[['home','Home'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About'],['login','Portal Login']];
-const TOP_NAV_PAGES=[['home','Home'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['login','Portal Login →']];
+/* Top nav carries every public page, on every screen size (the old bottom
+   mobile bar is gone): Home, Reviews, Admission, Instagram, Tutors, About,
+   then Portal Login at the right end as the peach pill. */
+const TOP_NAV_PAGES=[['home','Home'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About'],['login','Portal Login →']];
 function renderNav(){
   const cur=(location.hash||'#/home').replace('#/','').split('/')[0];
   const topHtml=TOP_NAV_PAGES.map(([k,label])=>{
     const cls=[cur===k?'active':'', k==='login'?'login-pill':''].filter(Boolean).join(' ');
     return `<a href="#/${k}" class="${cls}">${label}</a>`;
   }).join('');
-  const allHtml=PUBLIC_PAGES.map(([k,label])=>`<a href="#/${k}" class="${cur===k?'active':''}">${label}</a>`).join('');
-  $('#topNav').innerHTML=topHtml; $('#bottomNav').innerHTML=allHtml;
+  $('#topNav').innerHTML=topHtml;
 }
 function route(){
   renderNav();
