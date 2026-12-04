@@ -58,10 +58,15 @@ function tutorByName(n){ return db.tutors.find(t=>t.name.toLowerCase()===String(
 
 /* ---------- Routing ---------- */
 const PUBLIC_PAGES=[['home','Home'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About'],['login','Portal Login']];
+const TOP_NAV_PAGES=[['home','Home'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['login','Portal Login →']];
 function renderNav(){
   const cur=(location.hash||'#/home').replace('#/','').split('/')[0];
-  const html=PUBLIC_PAGES.map(([k,label])=>`<a href="#/${k}" class="${cur===k?'active':''}">${label}</a>`).join('');
-  $('#topNav').innerHTML=html; $('#bottomNav').innerHTML=html;
+  const topHtml=TOP_NAV_PAGES.map(([k,label])=>{
+    const cls=[cur===k?'active':'', k==='login'?'login-pill':''].filter(Boolean).join(' ');
+    return `<a href="#/${k}" class="${cls}">${label}</a>`;
+  }).join('');
+  const allHtml=PUBLIC_PAGES.map(([k,label])=>`<a href="#/${k}" class="${cur===k?'active':''}">${label}</a>`).join('');
+  $('#topNav').innerHTML=topHtml; $('#bottomNav').innerHTML=allHtml;
 }
 function route(){
   renderNav();
@@ -101,15 +106,16 @@ function renderHome(){
   const s=db.settings;
   $('#app').innerHTML=`
   <section class="hero">
-    <span class="badge">Admissions open — enquire today</span>
-    <h1>${esc(s.madrasaName)}</h1>
-    <p><strong>ILM • IMAN • AMAL</strong></p>
-    <p>${esc(s.about)}</p>
-    <p class="small">Teacher: Nilofar Mustaq · @_nilofar.mustaq_ · ${esc(s.timings)}</p>
+    <div class="bismillah" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+    <span class="badge">● Admissions open — enquire today</span>
+    <h1 class="hero-title">${esc(s.madrasaName)}</h1>
+    <p class="hero-motto">ILM • IMAN • AMAL</p>
+    <p class="hero-sub">${esc(s.about)}</p>
     <div class="cta-row">
-      <a href="#/admission"><button class="btn-light" type="button">Apply for Admission →</button></a>
-      <a href="#/reviews"><button class="btn-ghost" type="button">★ Read Student Reviews</button></a>
+      <a href="#/admission"><button class="btn-peach" type="button">Apply for Admission →</button></a>
+      <a href="#/reviews"><button class="btn-glass" type="button">⭐ 5 Rated by Students</button></a>
     </div>
+    <p class="hero-teacher small">Teacher: Nilofar Mustaq · @_nilofar.mustaq_ · ${esc(s.timings)}</p>
   </section>
   <div style="height:14px"></div>${statsCards()}
   <div style="height:14px"></div>
