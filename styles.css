@@ -11,7 +11,8 @@
   --glass:rgba(8,31,26,.6); --teal-soft:#143A35; --shadow:0 10px 30px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{overflow-x:clip}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);line-height:1.55;
   background:
     radial-gradient(640px 420px at 88% -4%, rgba(217,138,86,.38), rgba(217,138,86,0) 62%),
@@ -104,10 +105,62 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
 .stars{color:#E8B07D;letter-spacing:2px}
 .progress-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden}
 .progress-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--terra))}
+/* ---------- Mobile (phone) fixes ----------
+   Desktop look is untouched — everything below is max-width only.
+   Fixes the issues seen on the user's 720px phone screenshot:
+   1. badge wrapping mid-phrase, 2. oversized hero title, 3. bottom nav
+   cut off on the right, 4. bottom nav covering content, 5. crowded
+   header, 6. any horizontal overflow. */
 @media(max-width:760px){
+  html,body{overflow-x:hidden;overflow-x:clip}
   .grid.cols2,.grid.cols3,.grid.cols4{grid-template-columns:1fr}
+  .grid>*{min-width:0}
+  .card{min-width:0}
   .form-row{grid-template-columns:1fr}
   .nav{display:none}
   .bottomnav{display:flex}
-  .wrap{padding-bottom:110px}
+  /* 5. Compact header: smaller logo/title, icon-only Theme button */
+  .topbar{gap:8px;padding:8px 12px}
+  .brand{gap:8px;flex:1 1 auto;min-width:0}
+  .brand .logo{width:32px;height:32px;border-radius:10px;font-size:18px;flex:0 0 auto}
+  .brand-bismillah{font-size:9px}
+  .brand-name{font-size:18px;white-space:nowrap}
+  .theme-btn{margin-left:0;padding:8px 10px;font-size:0;line-height:1}
+  .theme-btn::after{content:"◐";font-size:17px}
+  /* 1. Badge fits on one line on phones (smaller font/spacing, no wrap) */
+  .badge{font-size:11px;letter-spacing:.06em;padding:6px 12px;white-space:nowrap;max-width:100%}
+  /* 2. Hero title scales down so "Noor Madrasa" fits on one line */
+  .hero{padding:32px 16px 36px}
+  .hero h1,.hero-title{font-size:clamp(34px,8.5vw,52px);line-height:1.08;text-wrap:balance}
+  .hero .bismillah{font-size:clamp(19px,3vw,24px);margin-bottom:14px}
+  .hero-motto{letter-spacing:.3em;font-size:13px}
+  .hero-sub{font-size:15px;overflow-wrap:break-word}
+  .hero-teacher{overflow-wrap:break-word}
+  .hero .cta-row{gap:10px;margin-top:22px}
+  .hero .cta-row a{max-width:100%}
+  .hero .cta-row button{max-width:100%}
+  /* 3. Bottom nav: scrollable instead of cut off. flex-start first as a
+     fallback, then `safe center` (centres when it fits, left-aligns and
+     scrolls when it doesn't — plain space-around clips the start). */
+  .bottomnav{left:8px;right:8px;bottom:8px;justify-content:flex-start;justify-content:safe center;gap:4px;padding:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .bottomnav::-webkit-scrollbar{display:none}
+  .bottomnav a{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:7px 9px}
+  /* 4. Content never hides under the fixed bottom nav: extra bottom
+     padding on both the main wrap and the footer (the last element). */
+  .wrap{padding:16px 14px 130px}
+  .footer{padding-bottom:130px}
+  .toast{bottom:88px;max-width:calc(100vw - 32px);text-align:center}
+  th,td{padding:8px 6px;font-size:14px}
+}
+@media(max-width:480px){
+  /* 1. Badge: even smaller so it stays on one line at 360px */
+  .badge{font-size:10.5px;letter-spacing:.05em;padding:6px 10px}
+  /* 2. Hero title: smaller cap for narrow phones */
+  .hero h1,.hero-title{font-size:clamp(32px,9vw,44px)}
+  /* Buttons stack full-width and centred, no overflow */
+  .hero .cta-row{flex-direction:column;align-items:center}
+  .hero .cta-row a{width:100%;max-width:320px}
+  .hero .cta-row a button{width:100%}
+  .brand-name{font-size:17px}
+  .bottomnav a{font-size:11.5px;padding:7px 8px}
 }
