@@ -24,6 +24,25 @@ h1,h2,h3{line-height:1.2;margin:.2em 0 .4em}
 p{margin:.4em 0}
 button,input,select,textarea{font:inherit}
 input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--card-border);background:var(--card);color:var(--ink)}
+/* DROPDOWN CONTRAST FIX — native <select> popups ignore the page dark theme
+   and render on a white background, so options must be dark-on-white in ALL
+   themes. Before this fix the options inherited near-white --ink text and
+   were invisible on the white popup (only the blue-highlighted option read).
+   color-scheme:light forces the popup light in Chromium; the option colours
+   below cover Firefox/Safari too. The closed select itself keeps its dark
+   glass look — only the open list is light. Applies to every <select>:
+   Role, Course, Homework/Fees student, Progress student/area, Enquiry status. */
+select{color-scheme:light}
+select option{color:#0B2B25;background:#fff}
+select option:checked{background:#D8E8DC;color:#0B2B25}
+/* Placeholders were unstyled (browser-faded --ink) — give them an explicit
+   readable grey-green on the dark inputs, in both themes. */
+input::placeholder,textarea::placeholder{color:#9DB8AD;opacity:1}
+/* Date inputs: keep the native calendar icon light on the dark field. */
+input[type="date"]{color-scheme:dark}
+/* Error text was dark red (#B3261E) on the dark-green background (dark-on-dark).
+   Light red reads on both themes (both are deep-green here). */
+.error{color:#FFB4A8}
 button{cursor:pointer;border:0;border-radius:999px;padding:10px 18px;background:var(--teal);color:#fff;font-weight:700}
 button.secondary{background:transparent;color:var(--ink);border:1px solid var(--card-border)}
 button.terra{background:var(--terra)}

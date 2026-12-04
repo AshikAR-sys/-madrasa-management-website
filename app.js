@@ -158,7 +158,7 @@ function renderAdmission(){
     <label for="eCourse">Course interested in</label><select id="eCourse"><option>Tajweed with Tilawah Correction</option><option>Quran Reading</option><option>Hifz / Memorization</option><option>Arabic</option><option>Noorani Qaida</option></select>
     <label for="eMsg">Message (optional)</label><textarea id="eMsg" rows="3" maxlength="500"></textarea>
     <div class="checkbox-row"><input type="checkbox" id="eConsent" required><label for="eConsent" style="margin:0;font-weight:400">I am the parent/guardian (or the adult student) and I consent to the madrasa storing this enquiry and contacting us about admission. We collect only the details needed for admission.</label></div>
-    <p id="eErr" class="small" style="color:#B3261E"></p>
+    <p id="eErr" class="small error"></p>
     <button type="submit">Submit enquiry</button>
   </form></div>
   <div style="height:14px"></div><div class="card"><h3>Admission steps</h3><p>1. Submit the enquiry · 2. Admin confirms by phone/WhatsApp · 3. Trial / level check · 4. Join a batch</p><p class="muted small">${esc(VERIFIED.classNote)}</p></div>`;
@@ -206,7 +206,7 @@ function renderLogin(){
   <div class="card" style="max-width:520px">
     <label for="role">Role</label><select id="role"><option value="admin">Admin</option><option value="tutor">Tutor</option><option value="student">Student</option><option value="parent">Parent</option></select>
     <div id="loginFields"></div>
-    <p id="loginErr" class="small" style="color:#B3261E"></p>
+    <p id="loginErr" class="small error"></p>
     <button type="button" id="loginBtn">Log in</button>
     <p class="small muted" id="loginHint"></p>
     <p class="small"><button type="button" class="secondary" id="forgotBtn">Forgot PIN?</button> <span class="muted">Admin: use the PIN you set. Tutors: your PIN is set on this device. Students/Parents: ask the admin for a PIN.</span></p>
