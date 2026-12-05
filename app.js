@@ -75,11 +75,29 @@ function enquiryPhone(e){
    (first pull merges local-only rows in, so nothing is lost); every
    saveDB() also schedules a debounced push (~1s); and the app re-pulls
    every 60s + when the tab becomes visible, so an enquiry sent from
-   another phone appears in the admin portal without a reload. */
+   another phone appears in the admin portal without a reload.
+   Four earlier holes are fixed here (2026-12-05):
+   (1) a first-pull merge used to never push — saveDB() skips
+   scheduleSync() while applying remote, so merged local-only rows
+   (e.g. an enquiry) sat on the device until the next poll wiped them
+   with remote-wins. The merge now pushes at once.
+   (2) a save made while the first pull was still in flight used to
+   silently drop its push (scheduleSync returned when !sbReady). Such
+   pushes are now queued (sbPendingPush) and flushed once ready.
+   (3) a failed first pull used to leave sbReady false forever, so
+   every later save silently skipped sync. initSupabase now retries
+   the first pull every SB_INIT_RETRY_MS until it succeeds.
+   (4) the cloud may hold old paraphrased copies of the reviews the
+   app seeds verbatim — testimonials are deduped by reviewer + course
+   on pull, keeping the verbatim seed row, and the push deletes the
+   paraphrased duplicate from the cloud. */
 let SB=null, sbReady=false, sbFirstPull=true, sbSyncTimer=null, sbPollTimer=null, sbLastError='', sbApplyingRemote=false, sbRemoteIds={};
-let sbPushing=false, sbPushQueued=false;
-function scheduleSync(){ if(!SB||!sbReady||sbApplyingRemote) return; clearTimeout(sbSyncTimer); sbSyncTimer=setTimeout(()=>{ sbPushSafe().catch(()=>{}); }, 1000); }
-function updateSyncBadge(){ const el=document.getElementById('syncStatus'); if(!el) return; el.textContent = !SB ? 'Data on this device only' : !sbReady ? 'Connecting to shared data…' : sbLastError ? 'Sync failed — saved on this device' : '✓ Synced — shared across devices'; }
+let sbPushing=false, sbPushQueued=false, sbPendingPush=false;
+/* Retry interval for a failed first pull (30s in production). The
+   harness may override it via window.__SB_RETRY_MS__. */
+const SB_INIT_RETRY_MS=(typeof window!=='undefined' && window.__SB_RETRY_MS__)||30000;
+function scheduleSync(){ if(!SB||sbApplyingRemote) return; if(!sbReady){ sbPendingPush=true; return; } clearTimeout(sbSyncTimer); sbSyncTimer=setTimeout(()=>{ sbPushSafe().catch(()=>{}); }, 1000); }
+function updateSyncBadge(){ const el=document.getElementById('syncStatus'); if(!el) return; el.textContent = !SB ? 'Data on this device only' : sbLastError ? 'Sync failed — saved on this device' : !sbReady ? 'Connecting to shared data…' : '✓ Synced — shared across devices'; }
 function defaultDB(){
   return {
     settings:{ madrasaName:'Noor Madrasa', tagline:'Ilm • Iman • Amal', timings:'Mon–Sat • 4:30 PM – 7:30 PM', phone:'', email:'', whatsapp:'', address:'', principalName:'', admissionNote:'', instagramBio:'', instagramClasses:'', about:'A caring place for Qur\'an, Arabic and Islamic learning for children. We focus on strong basics, good akhlaq, and love for the Deen.' },
@@ -459,7 +477,20 @@ function renderLogin(){
         // 'admin_pin_hash'). A device with a cached hash can still log
         // in offline; a device with no hash and no completed pull must
         // not guess — it waits for the connection instead.
-        const stored=db.adminPinHash||'';
+        let stored=db.adminPinHash||'';
+        if(!stored){
+          // Fresh check from the cloud before allowing first-time
+          // setup: this device may have booted before the admin PIN
+          // was set on another device, so its local copy may be
+          // stale. Without this, any PIN entered here would
+          // overwrite the shared PIN as a "first-time setup" — a
+          // device that booted early could hijack the admin login.
+          try{
+            const rows=await sbFetch('settings?select=*&key=eq.admin_pin_hash');
+            const v=rows && rows[0] && typeof rows[0].value==='string' ? rows[0].value.trim() : '';
+            if(/^[0-9a-f]{64}$/.test(v)){ stored=v; db.adminPinHash=v; saveDB(db); }
+          }catch(e){}
+        }
         if(!stored && !sbReady){ $('#loginErr').textContent='Shared data not reached yet — check your connection and try again.'; return; }
         if(!stored){
           if(!/^\d{4,6}$/.test(pin)){ $('#loginErr').textContent='Choose a 4–6 digit PIN.'; return; }
@@ -1234,21 +1265,62 @@ function sbMergeFirstPull(remote){
   if(!remote.adminPinHash && db.adminPinHash) remote.adminPinHash=db.adminPinHash;
   return remote;
 }
+/* Testimonials: the cloud may hold old paraphrased copies of the same
+   reviews that the app seeds verbatim (ids seed-rv-*). Dedupe by
+   reviewer + course, keeping the verbatim seed row and dropping the
+   paraphrased duplicate, so the cloud converges to the 4 verbatim
+   reviews instead of showing 8. Returns {kept, dropped}. */
+function sbDedupeTestimonials(list){
+  const byKey=new Map(); const dropped=[];
+  (list||[]).forEach(t=>{
+    const key=String(t.reviewerName||'').trim().toLowerCase()+'|'+String(t.course||'').trim().toLowerCase();
+    const cur=byKey.get(key);
+    if(!cur){ byKey.set(key,t); return; }
+    const curSeed=String(cur.id||'').startsWith('seed-');
+    const newSeed=String(t.id||'').startsWith('seed-');
+    if(newSeed && !curSeed){ dropped.push(cur.id); byKey.set(key,t); }
+    else dropped.push(t.id);
+  });
+  return {kept:[...byKey.values()], dropped};
+}
 async function sbPullAndMerge(){
   const {remote, ids}=await sbPullRemote();
   sbRemoteIds=ids;
   const remoteEmpty=SB_COLLECTIONS.every(([t,k])=>remote[k].length===0) && Object.keys(remote.attendance).length===0 && !ids.settings.size;
+  const wasFirstPull=sbFirstPull;
   if(sbFirstPull){
     sbFirstPull=false;
-    if(remoteEmpty){ await sbPushSafe(); return true; } // cloud empty: seed it from this device
+    if(remoteEmpty){ try{ await sbPushSafe(); }catch(e){ sbPendingPush=true; } return true; } // cloud empty: seed it from this device
+    db=sbMergeFirstPull(remote);
+  }else if(sbCanon(remote)===sbCanon(db) && !sbDedupeTestimonials(db.testimonials).dropped.length){
+    return false;
+  }else if(sbPendingPush){
+    // We have local changes the cloud has not received yet (a save made
+    // while sync was not ready, or a push that failed). Merge them in
+    // instead of letting remote-wins wipe them — that is exactly how a
+    // phone's enquiry was lost: merged on first pull, never pushed,
+    // then deleted by the next poll.
     db=sbMergeFirstPull(remote);
   }else{
-    if(sbCanon(remote)===sbCanon(db)) return false;
     db=remote;
   }
+  // Dedupe testimonials (paraphrased cloud copies vs verbatim seeds).
+  const dd=sbDedupeTestimonials(db.testimonials);
+  if(dd.dropped.length) db.testimonials=dd.kept;
   sbApplyingRemote=true; try{ saveDB(db); }finally{ sbApplyingRemote=false; }
   sbRemoteIds=sbLocalIds();
+  // Keep the dropped duplicate ids in sbRemoteIds so the push below
+  // deletes them from the cloud — otherwise the cloud keeps 8 reviews.
+  dd.dropped.forEach(id=>{ if(sbRemoteIds.testimonials) sbRemoteIds.testimonials.add(id); });
   route(); updateSyncBadge();
+  // The merged local-only rows were never pushed: saveDB above skipped
+  // scheduleSync while applying remote, and nothing else pushes them.
+  // Push now — and also after a dedupe, or when a previous push is
+  // still pending — so the cloud converges to what this device has.
+  if(wasFirstPull || sbPendingPush || dd.dropped.length){
+    sbPendingPush=false;
+    try{ await sbPushSafe(); }catch(e){ sbPendingPush=true; }
+  }
   return true;
 }
 async function sbUpsert(table, rows, onConflict){
@@ -1308,23 +1380,35 @@ function sbWaitReady(ms){
   return Promise.race([sbInitDone.then(()=>{ if(timer) clearTimeout(timer); return true; }), timeout]);
 }
 async function initSupabase(){
-  try{
-    let cfg=(typeof window!=='undefined' && window.__SUPABASE__)||null;
-    if(!cfg||!cfg.url){
-      if(typeof fetch==='function'){
-        const r=await fetch('/api/config.js');
-        if(r&&r.ok){ const j=await r.json().catch(()=>null); if(j&&j.url) cfg=j; }
+  // Keep retrying the first pull until it succeeds: one failed pull
+  // used to leave sbReady false forever, so every later save silently
+  // skipped sync and the cloud never received anything. The loop only
+  // exits on success or when Supabase is definitively not configured
+  // (localStorage-only mode, no retry needed).
+  for(;;){
+    try{
+      let cfg=(typeof window!=='undefined' && window.__SUPABASE__)||null;
+      if(!cfg||!cfg.url){
+        if(typeof fetch==='function'){
+          const r=await fetch('/api/config.js');
+          if(r&&r.ok){ const j=await r.json().catch(()=>null); if(j&&j.url) cfg=j; }
+        }
       }
+      if(!cfg||!cfg.url||!cfg.anonKey){ updateSyncBadge(); return; } // localStorage-only mode
+      SB={url:String(cfg.url).replace(/\/$/,''), key:cfg.anonKey};
+      updateSyncBadge();
+      await sbPullAndMerge();
+      sbReady=true; sbLastError=''; updateSyncBadge();
+      if(sbPendingPush){ sbPendingPush=false; scheduleSync(); }
+      if(!sbPollTimer) sbPollTimer=setInterval(sbPoll, 60000);
+      if(typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) sbPoll(); });
+      if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('beforeunload', ()=>{ if(sbSyncTimer){ clearTimeout(sbSyncTimer); sbPushSafe().catch(()=>{}); } });
+      return;
+    }catch(e){
+      sbLastError=String((e&&e.message)||e); updateSyncBadge();
+      await new Promise(r=>setTimeout(r, SB_INIT_RETRY_MS));
     }
-    if(!cfg||!cfg.url||!cfg.anonKey){ updateSyncBadge(); return; } // localStorage-only mode
-    SB={url:String(cfg.url).replace(/\/$/,''), key:cfg.anonKey};
-    updateSyncBadge();
-    await sbPullAndMerge();
-    sbReady=true; sbLastError=''; updateSyncBadge();
-    sbPollTimer=setInterval(sbPoll, 60000);
-    if(typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) sbPoll(); });
-    if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('beforeunload', ()=>{ if(sbSyncTimer){ clearTimeout(sbSyncTimer); sbPushSafe().catch(()=>{}); } });
-  }catch(e){ sbLastError=String((e&&e.message)||e); updateSyncBadge(); }
+  }
 }
 
 /* ---------- Init ---------- */
