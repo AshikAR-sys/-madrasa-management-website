@@ -1,11 +1,14 @@
 /* Noor Madrasa — standalone deployable build.
    Data: localStorage only. No API keys, no secrets, no hardcoded PIN.
    Admin is Nilofar only. The admin PIN is NEVER in this file.
-   Set ADMIN_PIN_HASH at deploy time (see .env.example / README) or set it
-   once in the app on first run; it is stored only as a SHA-256 hash. */
+   The admin sets a PIN once, on first login in the app; it is stored
+   only as a SHA-256 hash in that browser (localStorage key
+   noor_admin_hash). There is no build step, so no environment variable
+   can be injected into this static build — ADMIN_PIN_HASH below is
+   always '' and Vercel env vars do not change the login. */
 'use strict';
 const ADMIN_NAME = 'Nilofar';
-const ADMIN_PIN_HASH = ''; // placeholder — set via env at build/deploy time, see README
+const ADMIN_PIN_HASH = ''; // always empty in this static build (no build step, no env injection) — see header comment
 const DB_KEY = 'noor_madrasa_db_v1';
 const SESSION_KEY = 'noor_madrasa_session_v1';
 const LOCK_KEY = 'noor_madrasa_lock_v1';
@@ -31,22 +34,54 @@ function normPhone(p){ return String(p||'').replace(/[^0-9]/g,'').replace(/^91(?
 function waLink(phone, msg){ const n=normPhone(phone); const num=n.length===10?'91'+n:n; return 'https://wa.me/'+num+'?text='+encodeURIComponent(msg); }
 function defaultDB(){
   return {
-    settings:{ madrasaName:'Noor Madrasa', tagline:'Ilm • Iman • Amal', timings:'Mon–Sat • 4:30 PM – 7:30 PM', phone:'', email:'', whatsapp:'', address:'', about:'A serene place for Quran, Arabic and Islamic learning for children. We focus on strong basics, good akhlaq, and love for the Deen.' },
-    tutors:[], students:[], timetable:[], attendance:{}, homework:[], fees:[], progress:[], announcements:[],
-    // Verified Instagram reviews (paraphrased summaries — full wording is on Instagram).
-    // Sources: reel by @_nilofar.mustaq_, 29 Jan 2026. No screenshots are claimed here.
+    settings:{ madrasaName:'Noor Madrasa', tagline:'Ilm • Iman • Amal', timings:'Mon–Sat • 4:30 PM – 7:30 PM', phone:'', email:'', whatsapp:'', address:'', principalName:'', admissionNote:'', instagramBio:'', instagramClasses:'', about:'A caring place for Qur\'an, Arabic and Islamic learning for children. We focus on strong basics, good akhlaq, and love for the Deen.' },
+    tutors:[], students:[
+      // Real record from the Muse artifact (verified 2026-12-05). The student
+      // PIN hash is never returned by the artifact, so pinHash is empty here:
+      // the admin must set this student's PIN again on this site.
+      {id:'seed-ashik', name:'ashik', age:12, classLevel:'Level 1', parentName:'hafi', parentPhone:'8778631373', address:'trichy', pinHash:'', parentPinHash:'', notes:''}
+    ], timetable:[], attendance:{}, attendanceMeta:{},
+    homework:[
+      // Real record from the Muse artifact (verified 2026-12-05): assigned,
+      // not completed; WhatsApp was already sent once (whatsappSent: 1).
+      {id:'seed-hw-1', studentId:'seed-ashik', title:'memorise surah and dua', details:'read 2 page of quran', dueDate:'', status:'open', completedAt:'', completedBy:'', whatsappSent:1}
+    ], fees:[], progress:[], announcements:[],
+    // Real reviews from Instagram @_nilofar.mustaq_ — verbatim wording from
+    // the Muse artifact (verified 2026-12-05). The artifact's screenshots
+    // are internal blobs that cannot be copied here, so screenshotUrl is
+    // empty and each card shows "No screenshot yet" until the admin adds
+    // a screenshot link in the portal (Reviews tab).
     testimonials:[
-      {id:uid(), reviewerName:'aakilafazil', reviewerRole:'Parent', rating:5, course:"Quran Reading & Tajweed", source:'Instagram @_nilofar.mustaq_', published:1, reviewText:'A parent shared that, thanks to the teaching method, patience and clear instruction, her daughter improved significantly in Quran reading and Tajweed and now recites with more confidence and interest.'},
-      {id:uid(), reviewerName:'aakilafazil', reviewerRole:'Parent', rating:5, course:'Quran & Tajweed', source:'Instagram @_nilofar.mustaq_', published:1, reviewText:'A parent described Nilofar as an excellent Quran teacher — sincere, caring, dedicated, patient and effective in teaching Quran and Tajweed.'},
-      {id:uid(), reviewerName:'thansheelatariq_', reviewerRole:'Student', rating:5, course:'Surah Baqarah', source:'Instagram @_nilofar.mustaq_', published:1, reviewText:'A student shared that the Surah Baqarah teaching deepened her understanding and strengthened her connection with the Quran, and thanked the teacher for patience, clarity and sincere effort.'},
-      {id:uid(), reviewerName:'afi___yah', reviewerRole:'Student', rating:5, course:"Quran & Tajweed", source:'Instagram @_nilofar.mustaq_', published:1, reviewText:'A student called Nilofar the best Usthad for them.'}
+      {id:'seed-rv-1', reviewerName:'aakilafazil', reviewerRole:'Parent', rating:5, course:"Qur'an Reading & Tajweed", source:'Instagram @_nilofar.mustaq_', published:1, screenshotUrl:'', reviewText:"Because of your teaching method,patience and clear instruction, my daughter has improved significantly in Qur'an reading and tajweed. She now recites with more confidence and interest."},
+      {id:'seed-rv-2', reviewerName:'afi___yah', reviewerRole:'Student', rating:5, course:"Qur'an & Tajweed", source:'Instagram @_nilofar.mustaq_', published:1, screenshotUrl:'', reviewText:"Indeed you're best Usthad for us ❤️"},
+      {id:'seed-rv-3', reviewerName:'thansheelatariq_', reviewerRole:'Student', rating:5, course:'Surah Baqarah', source:'Instagram @_nilofar.mustaq_', published:1, screenshotUrl:'', reviewText:"your teaching of Surah Baqarah has truly deepened my understanding nd strengthened my connection with the Qur'an. May Allah reward you abundantly for your patience, clarity, and sincere effort in guiding us."},
+      {id:'seed-rv-4', reviewerName:'aakilafazil', reviewerRole:'Parent', rating:5, course:"Qur'an & Tajweed", source:'Instagram @_nilofar.mustaq_', published:1, screenshotUrl:'', reviewText:"Assalamualaikum, You're an excellent Qur'an teacher who teaches with sincerity and care.And also very dedicated, patient, and effective in teaching Qur'an and tajweed."}
     ],
-    enquiries:[]
+    enquiries:[
+      // Real record from the Muse artifact (verified 2026-12-05).
+      {id:'seed-enq-1', name:'rasool', parentName:'ashik', age:'', phone:'9080117538', course:'Arabic', message:'nil', status:'Contacted', guardianConsent:0, createdAt:''}
+    ],
+    // Real activity log from the Muse artifact (verified 2026-12-05).
+    activityLog:[
+      {id:'seed-log-1', kind:'student', detail:'Student added: ashik (Level 1)', actor:'', createdAt:'2026-12-04T14:36:45.000Z'},
+      {id:'seed-log-2', kind:'student', detail:'Login PIN set for student: ashik (Level 1)', actor:'', createdAt:'2026-12-04T14:37:37.000Z'},
+      {id:'seed-log-3', kind:'homework', detail:'Homework assigned to ashik (Level 1): memorise surah and dua', actor:'Nilofar', createdAt:'2026-12-04T14:51:10.000Z'}
+    ]
   };
 }
 function loadDB(){ try{ const raw=localStorage.getItem(DB_KEY); if(raw) return JSON.parse(raw); }catch(e){} const db=defaultDB(); saveDB(db); return db; }
 function saveDB(db){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
 let db = loadDB();
+// Older saved data may lack newer collections — fill them in, keep the rest.
+if(!Array.isArray(db.activityLog)) db.activityLog=[];
+if(!Array.isArray(db.attendanceMeta)) db.attendanceMeta={};
+if(!db.settings) db.settings=defaultDB().settings;
+for(const k of ['address','principalName','admissionNote','instagramBio','instagramClasses']) if(db.settings[k]===undefined) db.settings[k]='';
+// Activity log (admin audit view): newest first when shown.
+function logActivity(kind, detail, actor){
+  db.activityLog.push({id:uid(), kind, detail, actor: actor || '', createdAt: new Date().toISOString()});
+  saveDB(db);
+}
 function getSession(){ try{ return JSON.parse(localStorage.getItem(SESSION_KEY)||'null'); }catch(e){ return null; } }
 function setSession(s){ if(s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); }
 function lockInfo(){ try{ return JSON.parse(localStorage.getItem(LOCK_KEY)||'{"count":0,"until":0}'); }catch(e){ return {count:0,until:0}; } }
@@ -73,6 +108,18 @@ function renderNav(){
   $('#topNav').innerHTML=topHtml;
   const hl=document.getElementById('headerLogin');
   if(hl) hl.classList.toggle('active', cur==='login');
+  // Footer live counts (as in the Muse artifact: "1 students • 0 tutors").
+  const fc=document.getElementById('footerCounts');
+  if(fc) fc.textContent=db.students.length+' students • '+db.tutors.length+' tutors';
+  const fct=document.getElementById('footerContact');
+  if(fct){
+    const parts=[];
+    if(db.settings.phone) parts.push('Phone: '+db.settings.phone);
+    if(db.settings.email) parts.push('Email: '+db.settings.email);
+    if(db.settings.whatsapp) parts.push('WhatsApp: '+db.settings.whatsapp);
+    if(db.settings.address) parts.push(db.settings.address);
+    fct.textContent=parts.length? parts.join(' · ') : 'Contact: Instagram @_nilofar.mustaq_';
+  }
 }
 function route(){
   renderNav();
@@ -108,8 +155,28 @@ function statsCards(){
     <div class="card"><div class="stat-num">7</div><div class="muted small">LEVELS &amp; BATCHES</div></div>
     <div class="card"><div class="stat-num">${rev}</div><div class="muted small">STUDENT REVIEWS</div></div></div>`;
 }
+const PROGRAMMES=[
+  ['📖','Qur’an','Reading the Qur’an correctly from the very first letter — Nazra with proper makharij, building fluency step by step.'],
+  ['🎙️','Tajweed','The rules of beautiful recitation — makharij, sifaat and waqf — with one-to-one tilawah correction.'],
+  ['🧠','Hifz','Structured memorisation with daily sabaq, sabqi and manzil — steady progress that actually stays.'],
+  ['🔤','Arabic','Arabic letters, words and simple sentences — the language of the Qur’an, taught in a child-friendly way.'],
+  ['🌙','Islamic Studies','Aqeedah, worship and the essentials of Deen every young Muslim should know, explained simply.'],
+  ['🤲','Duas & Akhlaq','Daily duas memorised with meaning, plus the manners and character of a good Muslim.'],
+  ['🕌','Seerah','The life of Prophet Muhammad ﷺ — stories that build love, courage and good character.'],
+  ['⚖️','Fiqh','The practical rulings of wudu, salah and daily worship — what to do, and why.']
+];
+const PATHWAY=['Beginners','Level 1','Level 2','Level 3','Level 4','Hifz','Advanced'];
+const FAQ=[
+  ['What are the class timings?','Classes run Mon – Sat • 4:30 PM – 7:30 PM. Batch timings can differ by level — send an enquiry or message on Instagram and we’ll confirm the exact slot for your child’s level.'],
+  ['How do I join? What is the first step?','Just fill the Admission Enquiry form on this website — it takes a minute. The madrasa will call you back, answer your questions and place your child in the right level after a friendly assessment.'],
+  ['Can my child learn online?','Yes — classes and reviews are shared through Instagram @_nilofar.mustaq_, and online students learn Tajweed with live tilawah correction. Mention ‘online’ in your enquiry message.'],
+  ['How will I know my child’s progress?','Every student gets a personal login on this website to see their own attendance and class timetable. Reviews and announcements are also posted on Instagram.'],
+  ['Which level should my child start in?','Don’t worry about choosing — after your enquiry, a short friendly assessment places your child at the right level, from complete Beginners to Hifz and Advanced.']
+];
 function renderHome(){
   const s=db.settings;
+  const featured=db.testimonials.filter(t=>t.published).slice(0,3);
+  const totalPub=db.testimonials.filter(t=>t.published).length;
   $('#app').innerHTML=`
   <section class="hero">
     <div class="bismillah" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
@@ -125,25 +192,57 @@ function renderHome(){
   </section>
   <div style="height:14px"></div>${statsCards()}
   <div style="height:14px"></div>
-  <div class="grid cols2">
-    <div class="card"><h3>Programmes</h3><p>Quran Reading · Tajweed · Tilawah Correction · Hifz / Memorization · Arabic · Akhlaq &amp; Duas — taught in Tamil, for children and adults.</p><p class="muted small">${esc(VERIFIED.classNote)}</p><a href="#/admission"><button type="button">Enquire</button></a></div>
-    <div class="card"><h3>This week's timetable</h3>${timetablePreview()}<a href="#/admission">See admission steps →</a></div>
+  <div class="trust-strip">
+    <span>🕐 ${esc(s.timings)}</span><span>🎙️ 1-to-1 Tajweed Correction</span><span>📊 Attendance Parents Can Track</span><span>👩‍🏫 Personal Attention, Small Batches</span><span>📱 Online &amp; In-Person Classes</span>
   </div>
   <div style="height:14px"></div>
-  <div class="card"><h3>Why families choose us</h3><p>Small batches, patient Tajweed correction, clear Tamil explanations, regular progress updates for parents, and homework that is actually followed up.</p></div>
+  <div class="grid cols2">
+    <div class="card"><h3>About the Madrasa</h3><p class="section-label">About the Madrasa</p><h3 style="margin-top:0">Where Qur’an learning feels personal</h3><p>${esc(s.about)}</p><p class="muted">🕐 Timings ${esc(s.timings)}</p><p>${PATHWAY.map(p=>`<span class="pill">${p}</span>`).join(' ')}</p><p class="muted small">The weekly timetable will appear here once classes are scheduled. Enquire on the Admission page to know the current batch timings.</p></div>
+    <div class="card"><h3>This week’s timetable</h3>${timetablePreview()}<a href="#/admission">See admission steps →</a></div>
+  </div>
   <div style="height:14px"></div>
-  <div class="card"><h3>Learning pathway — 7 steps</h3><p class="muted">1. Noorani Qaida · 2. Quran Reading · 3. Tajweed Rules · 4. Tilawah Correction · 5. Memorization · 6. Tajweed Mastery · 7. Teaching Others</p></div>`;
+  <div class="card"><p class="section-label">Programmes</p><h2 style="margin-top:0">Everything your child will learn</h2><p class="muted">A complete, structured curriculum — from the first letter of the alphabet to confident, beautiful recitation.</p>
+  <div class="grid cols2">${PROGRAMMES.map(([icon,name,desc])=>`<div class="programme"><div class="programme-icon">${icon}</div><div><strong>${name}</strong><p class="muted small">${desc}</p></div></div>`).join('')}</div></div>
+  <div style="height:14px"></div>
+  <div class="card"><p class="section-label">The Journey</p><h2 style="margin-top:0">One clear path, level by level</h2>
+  <ol class="pathway">${PATHWAY.map((p,i)=>`<li><span class="step-num">Step ${i+1}</span> ${p}</li>`).join('')}</ol>
+  <p class="muted">Every student is placed at the right level after a friendly assessment — no child is rushed, no child is held back.</p></div>
+  <div style="height:14px"></div>
+  <div class="card"><h2>Small batches. Real correction. Progress you can see.</h2><p class="muted">Most children don’t struggle with the Qur’an — they struggle with being one of forty in a class. Here, every recitation is heard, every mistake is gently corrected, and every parent can follow the progress.</p>
+  <div class="grid cols2">
+    <div class="programme"><div class="programme-icon">🎙️</div><div><strong>Tilawah correction</strong><p class="muted small">Recitation heard and corrected in every single class — not once a term.</p></div></div>
+    <div class="programme"><div class="programme-icon">📈</div><div><strong>Visible progress</strong><p class="muted small">Attendance and progress tracked in the student portal, visible after login.</p></div></div>
+    <div class="programme"><div class="programme-icon">🤲</div><div><strong>Akhlaq first</strong><p class="muted small">Manners, duas and love for the Deen woven into every lesson.</p></div></div>
+    <div class="programme"><div class="programme-icon">💬</div><div><strong>Parent connection</strong><p class="muted small">Reviews, announcements and updates shared openly on Instagram.</p></div></div>
+  </div><a href="#/reviews"><button type="button" class="secondary">See What Students Say →</button></a></div>
+  <div style="height:14px"></div>
+  <div class="card"><p class="section-label">Getting Started</p><h2 style="margin-top:0">Admission in three simple steps</h2>
+  <div class="grid cols3">
+    <div><strong>📝 Send an enquiry</strong><p class="muted small">Fill the short form on the Admission page — parent name, phone and the class you’re interested in. It reaches the madrasa instantly.</p></div>
+    <div><strong>📞 We call you back</strong><p class="muted small">The madrasa contacts you, answers your questions and fixes a time for a friendly level assessment for your child.</p></div>
+    <div><strong>🎓 Start learning</strong><p class="muted small">Your child is placed in the right level and batch — and gets their own student login to track attendance and classes.</p></div>
+  </div><a href="#/admission"><button type="button">Start Step 1 — Send Enquiry →</button></a></div>
+  ${featured.length?`<div style="height:14px"></div><div class="card"><h2>What students &amp; parents say</h2><div class="grid cols3">${featured.map(reviewCard).join('')}</div><p><a href="#/reviews">All ${totalPub} reviews →</a></p></div>`:''}
+  <div style="height:14px"></div>
+  <div class="card"><p class="section-label">Questions</p><h2 style="margin-top:0">Parents ask us…</h2>
+  ${FAQ.map(([q,a])=>`<details class="faq"><summary>${esc(q)}</summary><p class="muted">${esc(a)}</p></details>`).join('')}</div>
+  <div style="height:14px"></div>
+  <div class="hadith-band"><p>“The best of you are those who learn the Qur’an and teach it.”</p><p class="small">— Sahih al-Bukhari 5027</p></div>`;
 }
+const DAY_ORDER={Monday:1,Tuesday:2,Wednesday:3,Thursday:4,Friday:5,Saturday:6,Sunday:7};
+function startMinutes(t){ const m=String(t||'').match(/(\d{1,2})(?::(\d{2}))?\s*([AP]M)?/i); if(!m) return 9999; let h=+m[1]; const min=+(m[2]||0); if(m[3]){ if(/P/i.test(m[3]) && h<12) h+=12; if(/A/i.test(m[3]) && h===12) h=0; } return h*60+min; }
+function sortedTimetable(list){ return [...list].sort((a,b)=>((DAY_ORDER[a.day]||99)-(DAY_ORDER[b.day]||99)) || (startMinutes(a.time)-startMinutes(b.time))); }
 function timetablePreview(){
-  if(!db.timetable.length) return '<p class="muted">Timetable is set by the admin in the portal. Timings: '+esc(db.settings.timings)+'</p>';
-  return '<ul>'+db.timetable.slice(0,5).map(t=>`<li>${esc(t.day)} ${esc(t.time)} — ${esc(t.subject)} (${esc(t.classLevel||'')})</li>`).join('')+'</ul>';
+  if(!db.timetable.length) return '<p class="muted">The weekly timetable will appear here once classes are scheduled. Enquire on the Admission page to know the current batch timings.</p>';
+  return '<ul>'+sortedTimetable(db.timetable).slice(0,5).map(t=>`<li>${esc(t.day)} ${esc(t.time)} — ${esc(t.subject)} (${esc(t.classLevel||'')})</li>`).join('')+'</ul>';
 }
 function reviewCard(r){
   const stars='★'.repeat(r.rating||5)+'☆'.repeat(5-(r.rating||5));
   return `<article class="card"><div class="stars" aria-label="${r.rating} out of 5 stars">${stars}</div>
   <p>“${esc(r.reviewText)}”</p>
   <p><strong>${esc(r.reviewerName)}</strong> <span class="muted">· ${esc(r.reviewerRole||'Student')} · ${esc(r.course||'')}</span></p>
-  <p class="small muted">Source: ${esc(r.source||'Instagram')} — paraphrased summary. Full wording is on Instagram; no screenshot is claimed here.</p></article>`;
+  ${r.screenshotUrl?`<img src="${esc(r.screenshotUrl)}" alt="Review screenshot from ${esc(r.reviewerName)}" class="review-shot" loading="lazy">`:`<p class="small muted">📷 No screenshot yet — the admin can add the Instagram screenshot link from the portal (Reviews tab).</p>`}
+  <p class="small muted">Source: ${esc(r.source||'Instagram')}</p></article>`;
 }
 function renderReviews(){
   const list=db.testimonials.filter(t=>t.published);
@@ -160,6 +259,7 @@ function renderAdmission(){
       <div><label for="eName">Student name</label><input id="eName" required maxlength="120"></div>
       <div><label for="eAge">Age</label><input id="eAge" type="number" min="4" max="80" required></div>
     </div>
+    <label for="eParent">Parent / guardian name</label><input id="eParent" required maxlength="120" placeholder="Parent or guardian full name">
     <label for="ePhone">Parent / guardian phone (WhatsApp)</label><input id="ePhone" required inputmode="tel" placeholder="e.g. 95145 09121">
     <label for="eCourse">Course interested in</label><select id="eCourse"><option>Tajweed with Tilawah Correction</option><option>Quran Reading</option><option>Hifz / Memorization</option><option>Arabic</option><option>Noorani Qaida</option></select>
     <label for="eMsg">Message (optional)</label><textarea id="eMsg" rows="3" maxlength="500"></textarea>
@@ -167,33 +267,44 @@ function renderAdmission(){
     <p id="eErr" class="small error"></p>
     <button type="submit">Submit enquiry</button>
   </form></div>
-  <div style="height:14px"></div><div class="card"><h3>Admission steps</h3><p>1. Submit the enquiry · 2. Admin confirms by phone/WhatsApp · 3. Trial / level check · 4. Join a batch</p><p class="muted small">${esc(VERIFIED.classNote)}</p></div>`;
+  <div style="height:14px"></div><div class="card"><p class="section-label">Getting Started</p><h3>Admission in three simple steps</h3>
+  <p><strong>📝 Send an enquiry</strong> — Fill the short form on the Admission page — parent name, phone and the class you’re interested in. It reaches the madrasa instantly.</p>
+  <p><strong>📞 We call you back</strong> — The madrasa contacts you, answers your questions and fixes a time for a friendly level assessment for your child.</p>
+  <p><strong>🎓 Start learning</strong> — Your child is placed in the right level and batch — and gets their own student login to track attendance and classes.</p>
+  <p class="muted small">${esc(VERIFIED.classNote)}</p></div>`;
   $('#enqForm').addEventListener('submit', ev=>{
     ev.preventDefault();
     const name=$('#eName').value.trim(), phone=$('#ePhone').value.trim(), age=Number($('#eAge').value);
+    const parentName=$('#eParent').value.trim();
+    if(!parentName){ $('#eErr').textContent='Please enter the parent / guardian name.'; return; }
     if(!$('#eConsent').checked){ $('#eErr').textContent='Parent/guardian consent is required.'; return; }
     const np=normPhone(phone);
     if(np.length<10){ $('#eErr').textContent='Please enter a valid phone number.'; return; }
     if(db.enquiries.some(e=>normPhone(e.phone)===np && e.status!=='Closed')){ $('#eErr').textContent='An open enquiry already exists for this phone number. The admin will contact you.'; return; }
-    db.enquiries.push({id:uid(), name, age, phone, course:$('#eCourse').value, message:$('#eMsg').value.trim(), status:'New', createdAt:new Date().toISOString()});
-    saveDB(db); toast('Enquiry submitted — the admin will contact you.'); location.hash='#/home';
+    db.enquiries.push({id:uid(), name, parentName, age, phone, course:$('#eCourse').value, message:$('#eMsg').value.trim(), status:'New', guardianConsent:1, createdAt:new Date().toISOString()});
+    saveDB(db); logActivity('enquiry', 'New enquiry: '+name+' ('+($('#eCourse').value)+')'); toast('Enquiry submitted — the admin will contact you.'); location.hash='#/home';
   });
 }
 function renderInstagram(){
+  const bio=db.settings.instagramBio||VERIFIED.bio;
+  const classes=db.settings.instagramClasses||VERIFIED.classNote;
   $('#app').innerHTML=`<h1>Instagram</h1>
   <div class="card"><h3>@_nilofar.mustaq_ — Nilofar Mustaq 😇</h3>
-  <p>${esc(VERIFIED.bio)}</p>
+  <p>${esc(bio)}</p>
   <p class="muted">${VERIFIED.followers} followers · ${VERIFIED.posts} posts · Tajweed, Makhraj, Madd, Tafkhim and Islamic reminders in Tamil.</p>
-  <p class="muted small">${esc(VERIFIED.classNote)}</p>
+  <p class="muted small">${esc(classes)}</p>
   <a href="${VERIFIED.instagram}" target="_blank" rel="noopener"><button type="button">Open Instagram ↗</button></a></div>`;
 }
 function renderTutors(){
   const list=db.tutors.length?db.tutors:[];
   $('#app').innerHTML=`<h1>Our Tutors</h1><p class="muted">Qualifications are shown where the admin has added them. ${db.tutors.length? '' : 'Tutor profiles are added by the admin — no names are invented here.'}</p>
-  <div class="grid cols2">${list.map(t=>`<div class="card"><h3>${esc(t.name)}</h3><p class="muted">${esc(t.subject||'')} · ${esc(t.qualification||'')}</p><p>${esc(t.bio||'')}</p></div>`).join('') || '<div class="card">Tutor profiles coming soon — the admin adds them in the portal.</div>'}</div>`;
+  <div class="grid cols2">${list.map(t=>`<div class="card"><h3>${esc(t.name)}</h3><p class="muted">${esc(t.subject||'')} · ${esc(t.qualification||'')}</p>${t.phone?`<p class="small">📞 ${esc(t.phone)}</p>`:''}<p>${esc(t.bio||'')}</p></div>`).join('') || '<div class="card">Tutor profiles coming soon — the admin adds them in the portal.</div>'}</div>`;
 }
 function renderAbout(){
-  $('#app').innerHTML=`<h1>About Noor Madrasa</h1><div class="card"><p>${esc(db.settings.about)}</p><p>Teacher: Nilofar Mustaq — ${esc(VERIFIED.bio)}</p><p class="muted">Timings: ${esc(db.settings.timings)}</p></div>`;
+  const st=db.settings;
+  $('#app').innerHTML=`<h1>About Noor Madrasa</h1><div class="card"><p class="section-label">About the Madrasa</p><h2 style="margin-top:0">Where Qur’an learning feels personal</h2><p>${esc(st.about)}</p><p>Teacher: Nilofar Mustaq — ${esc(VERIFIED.bio)}</p><p class="muted">🕐 Timings: ${esc(st.timings)}</p>
+  ${st.principalName?`<p>Principal: ${esc(st.principalName)}</p>`:''}${st.address?`<p>Address: ${esc(st.address)}</p>`:''}${st.admissionNote?`<p>${esc(st.admissionNote)}</p>`:''}
+  <p>${PATHWAY.map(p=>`<span class="pill">${p}</span>`).join(' ')}</p></div>`;
 }
 function renderLegal(kind){
   const body = kind==='Privacy Policy'
@@ -339,36 +450,37 @@ function exportStudentsCSV(s){
   downloadCSV('students.csv', ['Name','Age','Class','Parent Name','Parent Phone','Login PIN set','Parent PIN set'],
     list.map(x=>[x.name, x.age||'', x.classLevel||'', x.parentName||'', x.parentPhone||'', x.pinHash?'Yes':'No', x.parentPinHash?'Yes':'No']));
 }
-function exportAttendanceCSV(s){
+function exportAttendanceCSV(s, onlyDate){
   const list=scopedStudents(s); const byId={}; list.forEach(x=>byId[x.id]=x.name);
   const rows=[];
   Object.keys(db.attendance).sort().forEach(date=>{
+    if(onlyDate && date!==onlyDate) return;
     Object.entries(db.attendance[date]).forEach(([id, status])=>{ if(byId[id]) rows.push([date, byId[id], status]); });
   });
-  downloadCSV('attendance.csv', ['Date','Student','Status'], rows);
+  downloadCSV(onlyDate?('attendance-'+onlyDate+'.csv'):'attendance.csv', ['Date','Student','Status'], rows);
 }
 function exportEnquiriesCSV(){
   downloadCSV('enquiries.csv', ['Name','Age','Phone','Course','Status','Message','Created'],
     db.enquiries.map(e=>[e.name, e.age||'', e.phone, e.course||'', e.status, e.message||'', e.createdAt||'']));
 }
-/* Attendance Trend (last 7 days, real attendance data, CSS bars) + Students-by-Class (real counts). */
+/* Attendance Trend — % attended over the last 7 MARKED days (days on which
+   attendance was actually recorded), colour-coded: green ≥90%, amber ≥75%,
+   terracotta below 75%. */
 function attendanceTrendHTML(s){
   const students=scopedStudents(s); const ids=new Set(students.map(x=>x.id));
-  const days=[]; const d=new Date();
-  for(let i=6;i>=0;i--){ const day=new Date(d); day.setDate(d.getDate()-i); days.push(day.toISOString().slice(0,10)); }
-  const data=days.map(date=>{
+  const markedDays=Object.keys(db.attendance).filter(date=>Object.keys(db.attendance[date]||{}).some(id=>ids.has(id))).sort().slice(-7);
+  if(!markedDays.length) return '<p class="muted">No attendance marked yet — mark attendance to see the trend here.</p>';
+  const data=markedDays.map(date=>{
     const rec=db.attendance[date]||{};
-    let present=0, late=0, absent=0;
-    Object.entries(rec).forEach(([id,v])=>{ if(!ids.has(id)) return; if(v==='present') present++; else if(v==='late') late++; else if(v==='absent') absent++; });
-    return {date, present, late, absent};
+    let attended=0, absent=0;
+    Object.entries(rec).forEach(([id,v])=>{ if(!ids.has(id)) return; if(v==='present'||v==='late') attended++; else if(v==='absent') absent++; });
+    const total=attended+absent;
+    return {date, attended, absent, pct: total? Math.round(attended/total*100) : 0};
   });
-  const max=Math.max(1, ...data.map(x=>x.present+x.late+x.absent));
-  const any=data.some(x=>x.present+x.late+x.absent>0);
-  if(!any) return '<p class="muted">No attendance marked yet — mark attendance to see the trend here.</p>';
-  return '<div class="trend-chart" role="img" aria-label="Attendance trend, last 7 days">'+data.map(x=>{
-    const h=Math.round(((x.present+x.late+x.absent)/max)*100);
-    return `<div class="trend-col"><div class="trend-bar" style="height:${Math.max(h,6)}%" title="${esc(x.date)}: ${x.present} present, ${x.late} late, ${x.absent} absent"></div><span class="trend-num">${x.present+x.late+x.absent? x.present : ''}</span><span class="trend-day">${esc(x.date.slice(5))}</span></div>`;
-  }).join('')+'</div><p class="small muted">Present count per day (last 7 days). Hover a bar for present / late / absent.</p>';
+  return '<div class="trend-chart" role="img" aria-label="Attendance trend, last 7 marked days">'+data.map(x=>{
+    const cls=x.pct>=90?'trend-bar good':x.pct>=75?'trend-bar mid':'trend-bar low';
+    return `<div class="trend-col"><div class="${cls}" style="height:${Math.max(x.pct,6)}%" title="${esc(x.date)}: ${x.pct}% attended (${x.attended} present/late, ${x.absent} absent)"></div><span class="trend-num">${x.pct}%</span><span class="trend-day">${esc(x.date.slice(5))}</span></div>`;
+  }).join('')+'</div><p class="small muted">% attended per marked day (last 7 marked days). Green ≥90%, amber ≥75%, terracotta below 75%.</p>';
 }
 function studentsByClassHTML(s){
   const students=scopedStudents(s);
@@ -379,12 +491,31 @@ function studentsByClassHTML(s){
     `<div class="class-row"><span class="class-name">${esc(cls)}</span><span class="class-bar"><i style="width:${Math.round(n/max*100)}%"></i></span><strong>${n}</strong></div>`
   ).join('');
 }
+/* Student's own class timetable — meeting links shown ONLY to the enrolled
+   student, never on public pages and never to parents. */
+function classTimesHTML(st, withLinks){
+  const slots=sortedTimetable(db.timetable.filter(t=>!t.classLevel || t.classLevel===st.classLevel));
+  if(!slots.length) return '<p class="muted">No class times scheduled for your class yet.</p>';
+  return '<ul>'+slots.map(t=>`<li>${esc(t.day)} ${esc(t.time)} — ${esc(t.subject)}${t.tutor?` (${esc(t.tutor)})`:''} ${withLinks && t.meetingLink?`<a href="${esc(t.meetingLink)}" target="_blank" rel="noopener"><button type="button" class="terra">Join Class →</button></a>`:''}</li>`).join('')+'</ul>';
+}
+function attendanceSummaryHTML(studentId){
+  const dates=Object.keys(db.attendance).sort();
+  const marked=dates.filter(d=>db.attendance[d] && db.attendance[d][studentId]);
+  if(!marked.length) return '<p class="muted">No attendance marked yet.</p>';
+  const attended=marked.filter(d=>db.attendance[d][studentId]==='present'||db.attendance[d][studentId]==='late').length;
+  const pct=Math.round(attended/marked.length*100);
+  const recent=marked.slice(-5).reverse().map(d=>`<li>${esc(d)} — ${esc(db.attendance[d][studentId])}</li>`).join('');
+  return `<p>Attendance: <strong>${attended}/${marked.length} days (${pct}%)</strong></p><ul>${recent}</ul>`;
+}
 function renderDashboard(s, el){
   const students=scopedStudents(s);
   const openHw=db.homework.filter(h=>h.status!=='done' && students.some(x=>x.id===h.studentId)).length;
-  const pendingFees=db.fees.filter(f=>f.status!=='paid' && students.some(x=>x.id===f.studentId)).length;
+  const pendingFeeList=db.fees.filter(f=>f.status!=='paid' && students.some(x=>x.id===f.studentId));
+  const pendingFees=pendingFeeList.length;
+  const pendingFeesTotal=pendingFeeList.reduce((sum,f)=>sum+(Number(f.amount)||0),0);
   const today=todayISO(); const att=db.attendance[today]||{};
   const present=Object.values(att).filter(v=>v==='present').length;
+  const newEnq=db.enquiries.filter(e=>e.status==='New').length;
   if(s.role==='student'){
     const st=studentById(s.studentId); if(!st){ el.innerHTML='<div class="card">Student not found.</div>'; return; }
     const myHw=db.homework.filter(h=>h.studentId===st.id);
@@ -393,6 +524,8 @@ function renderDashboard(s, el){
       <div class="card"><div class="stat-num">${myHw.filter(h=>h.status==='done').length}/${myHw.length}</div><div class="muted small">HOMEWORK DONE</div></div>
       <div class="card"><div class="stat-num">${myFees.filter(f=>f.status==='paid').length}</div><div class="muted small">FEES PAID</div></div>
       <div class="card"><div class="stat-num">${esc(st.classLevel||'—')}</div><div class="muted small">YOUR CLASS</div></div></div>
+      <div style="height:14px"></div><div class="card"><h3>My Attendance</h3>${attendanceSummaryHTML(st.id)}</div>
+      <div style="height:14px"></div><div class="card"><h3>My Class Times</h3>${classTimesHTML(st, true)}</div>
       <div style="height:14px"></div><div class="card"><h3>My Homework — To-Do</h3>${todoList(st.id)}</div>
       <div style="height:14px"></div><div class="card"><h3>My Progress</h3>${progressSummary(st.id)}</div>`;
     bindTodo(el); return;
@@ -402,22 +535,39 @@ function renderDashboard(s, el){
       <div class="card"><h3>${esc(st.name)}</h3><p class="muted">${esc(st.classLevel||'')} · Age ${esc(st.age||'')}</p>
       <p>Attendance today: <strong>${esc((db.attendance[today]||{})[st.id]||'—')}</strong></p>
       <p>Homework open: <strong>${db.homework.filter(h=>h.studentId===st.id && h.status!=='done').length}</strong> · Fees pending: <strong>${db.fees.filter(f=>f.studentId===st.id && f.status!=='paid').length}</strong></p>
-      ${progressSummary(st.id)}</div>`).join('') || '<div class="card">No children found for this phone number.</div>'}</div>
+      ${progressSummary(st.id)}
+      <h4>Class times</h4>${classTimesHTML(st, false)}</div>`).join('') || '<div class="card">No children found for this phone number.</div>'}</div>
       <p class="small muted">Read-only. Class join links are not shown to parents — they are only in the enrolled student’s own portal.</p>`;
     return;
   }
-  el.innerHTML=`<div class="grid cols4">
+  // Staff (admin / tutor): per-student low-attendance list (≥3 marked days, <75%).
+  const needsAttention=students.map(st=>{
+    const marked=Object.keys(db.attendance).filter(d=>db.attendance[d] && db.attendance[d][st.id]);
+    if(marked.length<3) return null;
+    const attended=marked.filter(d=>db.attendance[d][st.id]==='present'||db.attendance[d][st.id]==='late').length;
+    const rate=attended/marked.length;
+    return rate<0.75? {name:st.name, rate:Math.round(rate*100), marked:marked.length} : null;
+  }).filter(Boolean);
+  const latestProgress=[...db.progress].filter(p=>students.some(x=>x.id===p.studentId)).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
+  el.innerHTML=`${s.role==='admin' && newEnq>0?`<div class="card banner">🆕 ${newEnq} new enquir${newEnq===1?'y':'ies'} — review them in the Enquiries tab.</div><div style="height:14px"></div>`:''}
+    <div class="grid cols4">
     <div class="card"><div class="stat-num">${db.students.length}</div><div class="muted small">STUDENTS</div></div>
     <div class="card"><div class="stat-num">${db.tutors.length}</div><div class="muted small">TUTORS</div></div>
     <div class="card"><div class="stat-num">${present}</div><div class="muted small">PRESENT TODAY</div></div>
-    <div class="card"><div class="stat-num">${db.enquiries.filter(e=>e.status==='New').length}</div><div class="muted small">NEW ENQUIRIES</div></div></div>
+    <div class="card"><div class="stat-num">${newEnq}</div><div class="muted small">NEW ENQUIRIES</div></div></div>
     <div style="height:14px"></div>
-    <div class="card"><strong>Needs attention:</strong> open homework ${openHw} · pending fees ${pendingFees} · new enquiries ${db.enquiries.filter(e=>e.status==='New').length}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="#/portal/attendance"><button type="button">✓ Mark Today’s Attendance</button></a></div>
+    <div style="height:14px"></div>
+    <div class="card"><h3>Needs attention</h3>
+      ${needsAttention.length? needsAttention.map(n=>`<p>⚠️ ${esc(n.name)} — ${n.rate}% attendance over ${n.marked} marked days</p>`).join('') : '<p class="muted">No student below 75% attendance (with 3+ marked days).</p>'}
+      <p>Open homework: <strong>${openHw}</strong> · Pending fees: <strong>${pendingFees} (₹${pendingFeesTotal})</strong> · New enquiries: <strong>${newEnq}</strong></p></div>
     <div style="height:14px"></div>
     <div class="grid cols2">
-      <div class="card"><h3>Attendance Trend — last 7 days</h3>${attendanceTrendHTML(s)}</div>
+      <div class="card"><h3>Attendance Trend — last 7 marked days</h3>${attendanceTrendHTML(s)}</div>
       <div class="card"><h3>Students by Class</h3>${studentsByClassHTML(s)}</div>
     </div>
+    <div style="height:14px"></div>
+    <div class="card"><h3>Latest progress</h3>${latestProgress.length? latestProgress.map(p=>{ const st=studentById(p.studentId); return `<p>• ${esc(st?st.name:'?')} — ${esc(p.area)}: Level ${p.level}/5 <span class="muted">(${esc(p.date||'')})</span></p>`; }).join('') : '<p class="muted">No progress records yet.</p>'}</div>
     <div style="height:14px"></div>
     <div class="card"><h3>Export</h3><p class="muted small">Download the real data as CSV files.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -433,81 +583,125 @@ function renderDashboard(s, el){
 }
 function renderStudentsTab(s, el){
   const students=scopedStudents(s); const isAdmin=s.role==='admin';
+  const classes=[...new Set(db.students.map(x=>x.classLevel||'').filter(Boolean))].sort();
   el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Students (${students.length})</h2>
   <button type="button" class="secondary" id="expStudentsTab">Export Students CSV</button>
   ${isAdmin?'<button type="button" id="addStudentBtn">+ Add student</button>':''}</div>
   <div style="height:10px"></div>
-  <input id="stuSearch" placeholder="Search students…" aria-label="Search students">
+  <div class="form-row"><div><input id="stuSearch" placeholder="Search students…" aria-label="Search students"></div>
+  <div><select id="stuClassFilter" aria-label="Filter by class"><option value="">All classes</option>${classes.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div></div>
   <div style="height:10px"></div><div id="stuList"></div>
   <div id="stuForm"></div>`;
-  const draw=(q='')=>{
-    const list=students.filter(x=>x.name.toLowerCase().includes(q.toLowerCase()));
+  let editingId=null;
+  const draw=(q='', cls='')=>{
+    const list=students.filter(x=>x.name.toLowerCase().includes(q.toLowerCase()) && (!cls || x.classLevel===cls)).sort((a,b)=>a.name.localeCompare(b.name));
     $('#stuList').innerHTML=list.map(st=>`<div class="card" style="margin-bottom:10px">
       <strong>${esc(st.name)}</strong> <span class="muted">· ${esc(st.classLevel||'')} · Age ${esc(st.age||'')}</span><br>
-      <span class="small muted">Parent: ${esc(st.parentName||'')} · ${esc(st.parentPhone||'')}</span><br>
+      <span class="small muted">Parent: ${esc(st.parentName||'')} · ${esc(st.parentPhone||'')}${st.address?` · ${esc(st.address)}`:''}</span><br>
       <span class="pill ${st.pinHash?'ok':'warn'}">${st.pinHash?'Login PIN set':'No login PIN'}</span>
       <span class="pill ${st.parentPinHash?'ok':'warn'}">${st.parentPinHash?'Parent PIN set':'No parent PIN'}</span>
       ${isAdmin?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" data-pin="${st.id}">Set / Change student PIN</button>
+        ${st.pinHash?`<button type="button" class="secondary" data-rmpin="${st.id}">Remove student PIN</button>`:''}
         <button type="button" class="secondary" data-ppin="${st.id}">Set / Change parent PIN</button>
+        ${st.parentPinHash?`<button type="button" class="secondary" data-rmppin="${st.id}">Remove parent PIN</button>`:''}
         <button type="button" class="secondary" data-edit="${st.id}">Edit</button>
         <button type="button" class="danger" data-del="${st.id}">Delete</button></div>`:''}
     </div>`).join('') || '<div class="card">No students yet — the admin adds them here.</div>';
     document.querySelectorAll('[data-pin]').forEach(b=>b.addEventListener('click', async ()=>{
       const pin=prompt('Enter a 4–6 digit PIN for this student (admin only). The student will use it to log in.'); if(!pin) return;
       if(!/^\d{4,6}$/.test(pin)){ toast('PIN must be 4–6 digits.'); return; }
-      const st=studentById(b.dataset.pin); st.pinHash=await sha256(pin); saveDB(db); toast('Student PIN set.'); renderPortalTab(s,'students');
+      const st=studentById(b.dataset.pin); st.pinHash=await sha256(pin); saveDB(db); logActivity('student', 'Login PIN set for student: '+st.name+' ('+(st.classLevel||'')+')'); toast('Student PIN set.'); renderPortalTab(s,'students');
+    }));
+    document.querySelectorAll('[data-rmpin]').forEach(b=>b.addEventListener('click', ()=>{
+      if(!confirm('Remove this student’s login PIN? The student cannot log in until the admin sets a new PIN.')) return;
+      const st=studentById(b.dataset.rmpin); st.pinHash=''; saveDB(db); logActivity('student', 'Login PIN removed for student: '+st.name+' ('+(st.classLevel||'')+')'); renderPortalTab(s,'students');
     }));
     document.querySelectorAll('[data-ppin]').forEach(b=>b.addEventListener('click', async ()=>{
       const pin=prompt('Enter a 4–6 digit Parent PIN for this student.'); if(!pin) return;
       if(!/^\d{4,6}$/.test(pin)){ toast('PIN must be 4–6 digits.'); return; }
-      const st=studentById(b.dataset.ppin); st.parentPinHash=await sha256(pin); saveDB(db); toast('Parent PIN set.'); renderPortalTab(s,'students');
+      const st=studentById(b.dataset.ppin); st.parentPinHash=await sha256(pin); saveDB(db); logActivity('student', 'Parent PIN set for student: '+st.name+' ('+(st.classLevel||'')+')'); toast('Parent PIN set.'); renderPortalTab(s,'students');
+    }));
+    document.querySelectorAll('[data-rmppin]').forEach(b=>b.addEventListener('click', ()=>{
+      if(!confirm('Remove this student’s parent PIN? The parent cannot log in until the admin sets a new PIN.')) return;
+      const st=studentById(b.dataset.rmppin); st.parentPinHash=''; saveDB(db); logActivity('student', 'Parent PIN removed for student: '+st.name+' ('+(st.classLevel||'')+')'); renderPortalTab(s,'students');
     }));
     document.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click', ()=>{
       if(!confirm('Delete this student and their homework/fees/progress?')) return;
-      db.students=db.students.filter(x=>x.id!==b.dataset.del); db.homework=db.homework.filter(h=>h.studentId!==b.dataset.del); db.fees=db.fees.filter(f=>f.studentId!==b.dataset.del); db.progress=db.progress.filter(p=>p.studentId!==b.dataset.del); saveDB(db); renderPortalTab(s,'students');
+      const st=studentById(b.dataset.del);
+      db.students=db.students.filter(x=>x.id!==b.dataset.del); db.homework=db.homework.filter(h=>h.studentId!==b.dataset.del); db.fees=db.fees.filter(f=>f.studentId!==b.dataset.del); db.progress=db.progress.filter(p=>p.studentId!==b.dataset.del); saveDB(db); if(st) logActivity('student', 'Student deleted: '+st.name+' ('+(st.classLevel||'')+')'); renderPortalTab(s,'students');
     }));
-    document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click', ()=>{
-      const st=studentById(b.dataset.edit); const name=prompt('Student name', st.name); if(name===null) return; st.name=name.trim()||st.name; saveDB(db); renderPortalTab(s,'students');
-    }));
+    document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click', ()=>{ editingId=b.dataset.edit; openStuForm(studentById(editingId)); }));
+  };
+  const openStuForm=(st)=>{
+    $('#stuForm').innerHTML=`<div class="card"><h3>${st?'Edit student':'Add student'}</h3>
+      <div class="form-row"><div><label>Name</label><input id="nsName" value="${esc(st?st.name:'')}"></div><div><label>Age</label><input id="nsAge" type="number" value="${esc(st?st.age:'')}"></div></div>
+      <div class="form-row"><div><label>Class / Level</label><input id="nsClass" placeholder="e.g. Level 1" value="${esc(st?st.classLevel:'')}"></div><div><label>Parent name</label><input id="nsParent" value="${esc(st?st.parentName:'')}"></div></div>
+      <label>Parent phone (WhatsApp)</label><input id="nsPhone" inputmode="tel" value="${esc(st?st.parentPhone:'')}">
+      <label>Address (optional)</label><input id="nsAddress" value="${esc(st?st.address:'')}">
+      <div style="height:10px"></div><button type="button" id="nsSave">${st?'Save changes':'Save student'}</button></div>`;
+    $('#nsSave').addEventListener('click', ()=>{
+      const name=$('#nsName').value.trim(); if(!name){ toast('Name is required.'); return; }
+      const vals={name, age:$('#nsAge').value, classLevel:$('#nsClass').value.trim(), parentName:$('#nsParent').value.trim(), parentPhone:$('#nsPhone').value.trim(), address:$('#nsAddress').value.trim()};
+      if(editingId){ const st2=studentById(editingId); Object.assign(st2, vals); saveDB(db); logActivity('student', 'Student updated: '+name+' ('+(vals.classLevel||'')+')'); toast('Student updated.'); }
+      else { db.students.push({id:uid(), ...vals, pinHash:'', parentPinHash:'', notes:''}); saveDB(db); logActivity('student', 'Student added: '+name+' ('+(vals.classLevel||'')+')'); toast('Student added. Set their PIN from the list.'); }
+      editingId=null; renderPortalTab(s,'students');
+    });
   };
   draw();
   const expTab=$('#expStudentsTab'); if(expTab) expTab.addEventListener('click', ()=>exportStudentsCSV(s));
-  $('#stuSearch').addEventListener('input', e=>draw(e.target.value));
-  if(isAdmin) $('#addStudentBtn').addEventListener('click', ()=>{
-    $('#stuForm').innerHTML=`<div class="card"><h3>Add student</h3>
-      <div class="form-row"><div><label>Name</label><input id="nsName"></div><div><label>Age</label><input id="nsAge" type="number"></div></div>
-      <div class="form-row"><div><label>Class / Level</label><input id="nsClass" placeholder="e.g. Tajweed — Batch A"></div><div><label>Parent name</label><input id="nsParent"></div></div>
-      <label>Parent phone (WhatsApp)</label><input id="nsPhone" inputmode="tel">
-      <div style="height:10px"></div><button type="button" id="nsSave">Save student</button></div>`;
-    $('#nsSave').addEventListener('click', ()=>{
-      const name=$('#nsName').value.trim(); if(!name){ toast('Name is required.'); return; }
-      db.students.push({id:uid(), name, age:$('#nsAge').value, classLevel:$('#nsClass').value.trim(), parentName:$('#nsParent').value.trim(), parentPhone:$('#nsPhone').value.trim(), pinHash:'', parentPinHash:'', notes:''});
-      saveDB(db); toast('Student added. Set their PIN from the list.'); renderPortalTab(s,'students');
-    });
-  });
+  $('#stuSearch').addEventListener('input', e=>draw(e.target.value, $('#stuClassFilter').value));
+  $('#stuClassFilter').addEventListener('change', e=>draw($('#stuSearch').value, e.target.value));
+  if(isAdmin) $('#addStudentBtn').addEventListener('click', ()=>{ editingId=null; openStuForm(null); });
 }
 function renderAttendanceTab(s, el){
-  const students=scopedStudents(s); const date=todayISO();
-  el.innerHTML=`<h2>Attendance — ${date}</h2><p class="muted">Mark Present / Late / Absent. Saved in this browser (localStorage).</p>
-  <div id="attList">${students.map(st=>{ const v=(db.attendance[date]||{})[st.id]||'';
+  const students=scopedStudents(s);
+  const dates=Object.keys(db.attendance).sort().reverse();
+  const selDate=(el._attDate||todayISO());
+  el._attDate=selDate;
+  const rec=db.attendance[selDate]||{};
+  const meta=db.attendanceMeta[selDate]||{};
+  const counts={present:0, late:0, absent:0};
+  Object.values(rec).forEach(v=>{ if(counts[v]!==undefined) counts[v]++; });
+  el.innerHTML=`<h2>Attendance</h2>
+  <div class="form-row"><div><label>Choose a date</label><input id="attDate" type="date" value="${esc(selDate)}"></div>
+  <div><label>Note for this date (optional)</label><input id="attNote" placeholder="e.g. Revision day" value="${esc(meta.note||'')}"></div></div>
+  <p class="muted">Mark Present / Late / Absent for ${esc(selDate)} — Present ${counts.present} · Late ${counts.late} · Absent ${counts.absent}${meta.markedBy?` · Marked by ${esc(meta.markedBy)}${meta.at?` on ${esc(meta.at.slice(0,10))}`:''}`:''}</p>
+  <div id="attList">${students.map(st=>{ const v=rec[st.id]||'';
     return `<div class="card" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong style="flex:1">${esc(st.name)}</strong>
     ${['present','late','absent'].map(x=>`<button type="button" data-att="${st.id}:${x}" class="${v===x?'':'secondary'}">${x}</button>`).join('')}</div>`; }).join('') || '<div class="card">No students in scope.</div>'}</div>
   <div style="height:10px"></div><button type="button" id="attAll">Mark all present</button>
-  <button type="button" class="secondary" id="expAttendanceTab">Export Attendance CSV</button>`;
-  document.querySelectorAll('[data-att]').forEach(b=>b.addEventListener('click', ()=>{
-    const [id, v]=b.dataset.att.split(':'); db.attendance[date]=db.attendance[date]||{}; db.attendance[date][id]=v; saveDB(db); renderPortalTab(s,'attendance');
-  }));
-  $('#attAll').addEventListener('click', ()=>{ db.attendance[date]=db.attendance[date]||{}; students.forEach(st=>db.attendance[date][st.id]='present'); saveDB(db); renderPortalTab(s,'attendance'); });
+  <button type="button" class="secondary" id="expAttendanceTab">Export Attendance CSV</button>
+  <button type="button" class="secondary" id="expAttendanceDate">Export This Date’s CSV</button>
+  <div style="height:14px"></div><div class="card"><h3>Attendance history</h3>
+  ${dates.map(d=>{ const r=db.attendance[d]||{}; const c={present:0,late:0,absent:0}; Object.values(r).forEach(v=>{ if(c[v]!==undefined) c[v]++; }); const m=db.attendanceMeta[d]||{};
+    return `<p><button type="button" class="secondary" data-attdate="${d}">${d}</button> — Present ${c.present} · Late ${c.late} · Absent ${c.absent}${m.markedBy?` · by ${esc(m.markedBy)}`:''}${m.note?` · “${esc(m.note)}”`:''}</p>`; }).join('')||'<p class="muted">No attendance marked yet.</p>'}</div>`;
+  const mark=(id, v)=>{
+    const firstMark=!db.attendance[selDate] || !db.attendance[selDate][id];
+    db.attendance[selDate]=db.attendance[selDate]||{}; db.attendance[selDate][id]=v;
+    db.attendanceMeta[selDate]={markedBy:s.name, at:new Date().toISOString(), note:($('#attNote')?$('#attNote').value.trim():'')||meta.note||''};
+    saveDB(db);
+    if(firstMark) logActivity('attendance', 'Attendance marked for '+selDate+': '+((studentById(id)||{}).name||id)+' — '+v, s.name);
+    renderPortalTab(s,'attendance');
+  };
+  document.querySelectorAll('[data-att]').forEach(b=>b.addEventListener('click', ()=>{ const [id, v]=b.dataset.att.split(':'); mark(id, v); }));
+  $('#attAll').addEventListener('click', ()=>{ db.attendance[selDate]=db.attendance[selDate]||{}; students.forEach(st=>db.attendance[selDate][st.id]='present'); db.attendanceMeta[selDate]={markedBy:s.name, at:new Date().toISOString(), note:($('#attNote')?$('#attNote').value.trim():'')||meta.note||''}; saveDB(db); logActivity('attendance', 'Attendance marked for '+selDate+': all present ('+students.length+' students)', s.name); renderPortalTab(s,'attendance'); });
+  $('#attDate').addEventListener('change', e=>{ el._attDate=e.target.value||todayISO(); renderPortalTab(s,'attendance'); });
+  $('#attNote').addEventListener('change', e=>{ db.attendanceMeta[selDate]=db.attendanceMeta[selDate]||{}; db.attendanceMeta[selDate].note=e.target.value.trim(); saveDB(db); });
+  document.querySelectorAll('[data-attdate]').forEach(b=>b.addEventListener('click', ()=>{ el._attDate=b.dataset.attdate; renderPortalTab(s,'attendance'); }));
   const expAtt=$('#expAttendanceTab'); if(expAtt) expAtt.addEventListener('click', ()=>exportAttendanceCSV(s));
+  const expDate=$('#expAttendanceDate'); if(expDate) expDate.addEventListener('click', ()=>exportAttendanceCSV(s, selDate));
 }
 function renderTimetableTab(s, el){
   const isAdmin=s.role==='admin';
-  el.innerHTML=`<h2>Timetable</h2><p class="muted">Class times are stored as given and shown in your local time. Meeting links are <strong>never</strong> shown on public pages — only in the enrolled student's own portal.</p>
-  ${db.timetable.map(t=>{ const seats=(t.capacity||0)-db.students.filter(x=>x.classLevel===t.classLevel).length;
+  el.innerHTML=`<h2>Timetable</h2><p class="muted">Class times are stored as given and shown in your local time. Meeting links are <strong>never</strong> shown on public pages — only to the admin here and to the enrolled student in their own portal.</p>
+  ${sortedTimetable(db.timetable).map(t=>{ const seats=(t.capacity||0)-db.students.filter(x=>x.classLevel===t.classLevel).length;
+    const shareMsg=`Noor Madrasa class reminder: ${t.subject} (${t.classLevel||''}) on ${t.day} at ${t.time}${t.tutor?` with ${t.tutor}`:''}.${t.meetingLink?` Join: ${t.meetingLink}`:''}`;
     return `<div class="card" style="margin-bottom:10px"><strong>${esc(t.day)} ${esc(t.time)}</strong> — ${esc(t.subject)} (${esc(t.classLevel||'')})<br>
     <span class="small muted">Tutor: ${esc(t.tutor||'')} · ${t.capacity? (seats>0? seats+' seat(s) left':'Class full') : ''}</span>
-    ${isAdmin?` <button type="button" class="danger" data-ttdel="${t.id}">Delete</button>`:''}</div>`; }).join('') || '<div class="card">No timetable slots yet.</div>'}
+    ${isAdmin && t.meetingLink?`<br><span class="small">Meeting link: <a href="${esc(t.meetingLink)}" target="_blank" rel="noopener">${esc(t.meetingLink)}</a></span>`:''}
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+    ${isAdmin?`<a href="https://wa.me/?text=${encodeURIComponent(shareMsg)}" target="_blank" rel="noopener"><button type="button" class="terra">💬 Share on WhatsApp</button></a> <button type="button" class="danger" data-ttdel="${t.id}">Delete</button>`:''}</div></div>`; }).join('') || '<div class="card">No timetable slots yet.</div>'}
   ${isAdmin?`<div class="card"><h3>Add slot</h3><div class="form-row"><div><label>Day</label><input id="ttDay" placeholder="Monday"></div><div><label>Time</label><input id="ttTime" placeholder="4:30 PM – 5:30 PM"></div></div>
   <div class="form-row"><div><label>Subject</label><input id="ttSub"></div><div><label>Class / Level</label><input id="ttClass"></div></div>
   <div class="form-row"><div><label>Tutor</label><input id="ttTutor"></div><div><label>Capacity</label><input id="ttCap" type="number" value="20"></div></div>
@@ -521,11 +715,24 @@ function renderTimetableTab(s, el){
   });
 }
 function renderTutorsTab(s, el){
-  el.innerHTML=`<h2>Tutors</h2><div class="grid cols2">${db.tutors.map(t=>`<div class="card"><h3>${esc(t.name)}</h3><p class="muted">${esc(t.subject||'')} · ${esc(t.qualification||'')}</p><p>${esc(t.bio||'')}</p>
-  ${s.role==='admin'?`<button type="button" class="danger" data-tdel="${t.id}">Delete</button>`:''}</div>`).join('') || '<div class="card">No tutors added yet.</div>'}</div>
-  ${s.role==='admin'?`<div style="height:14px"></div><div class="card"><h3>Add tutor</h3><div class="form-row"><div><label>Name</label><input id="tuName"></div><div><label>Subject</label><input id="tuSub"></div></div><label>Qualification</label><input id="tuQual"><label>Class / Level</label><input id="tuClass"><div style="height:10px"></div><button type="button" id="tuSave">Save tutor</button></div>`:''}`;
+  el.innerHTML=`<h2>Tutors</h2><div class="grid cols2">${db.tutors.map(t=>`<div class="card"><h3>${esc(t.name)}</h3><p class="muted">${esc(t.subject||'')} · ${esc(t.qualification||'')}</p>${t.phone?`<p class="small">📞 ${esc(t.phone)}</p>`:''}<p>${esc(t.bio||'')}</p>
+  ${s.role==='admin'?`<button type="button" class="secondary" data-tuedit="${t.id}">Edit</button> <button type="button" class="danger" data-tdel="${t.id}">Delete</button>`:''}</div>`).join('') || '<div class="card">No tutors added yet.</div>'}</div>
+  ${s.role==='admin'?`<div style="height:14px"></div><div class="card"><h3 id="tuFormTitle">Add tutor</h3><div class="form-row"><div><label>Name</label><input id="tuName"></div><div><label>Subject</label><input id="tuSub"></div></div><label>Qualification</label><input id="tuQual"><label>Phone</label><input id="tuPhone" inputmode="tel"><label>Class / Level</label><input id="tuClass"><div style="height:10px"></div><button type="button" id="tuSave">Save tutor</button></div>`:''}`;
   document.querySelectorAll('[data-tdel]').forEach(b=>b.addEventListener('click', ()=>{ db.tutors=db.tutors.filter(t=>t.id!==b.dataset.tdel); saveDB(db); renderPortalTab(s,'tutors'); }));
-  const save=$('#tuSave'); if(save) save.addEventListener('click', ()=>{ const n=$('#tuName').value.trim(); if(!n){ toast('Name is required.'); return; } db.tutors.push({id:uid(), name:n, subject:$('#tuSub').value.trim(), qualification:$('#tuQual').value.trim(), classLevel:$('#tuClass').value.trim(), bio:''}); saveDB(db); renderPortalTab(s,'tutors'); });
+  let editingTuId=null;
+  document.querySelectorAll('[data-tuedit]').forEach(b=>b.addEventListener('click', ()=>{
+    const t=db.tutors.find(x=>x.id===b.dataset.tuedit); if(!t) return;
+    editingTuId=t.id;
+    $('#tuFormTitle').textContent='Edit tutor';
+    $('#tuName').value=t.name; $('#tuSub').value=t.subject||''; $('#tuQual').value=t.qualification||''; $('#tuPhone').value=t.phone||''; $('#tuClass').value=t.classLevel||'';
+    $('#tuSave').textContent='Save changes';
+  }));
+  const save=$('#tuSave'); if(save) save.addEventListener('click', ()=>{ const n=$('#tuName').value.trim(); if(!n){ toast('Name is required.'); return; }
+    const vals={name:n, subject:$('#tuSub').value.trim(), qualification:$('#tuQual').value.trim(), phone:$('#tuPhone').value.trim(), classLevel:$('#tuClass').value.trim()};
+    if(editingTuId){ const t=db.tutors.find(x=>x.id===editingTuId); Object.assign(t, vals); }
+    else db.tutors.push({id:uid(), ...vals, bio:''});
+    saveDB(db); renderPortalTab(s,'tutors');
+  });
 }
 
 /* ---------- Homework & Fees ---------- */
@@ -540,7 +747,7 @@ function bindTodo(el){
   el.querySelectorAll('[data-todo]').forEach(b=>b.addEventListener('click', ()=>{
     const h=db.homework.find(x=>x.id===b.dataset.todo); if(!h) return;
     const s=getSession(); if(s.role==='student' && h.studentId!==s.studentId){ toast('You can only mark your own homework.'); return; }
-    h.status='done'; h.completedAt=new Date().toISOString(); h.completedBy=s.role==='student'?'student':s.name; saveDB(db); toast('Marked completed.'); route();
+    h.status='done'; h.completedAt=new Date().toISOString(); h.completedBy=s.role==='student'?'student':s.name; saveDB(db); logActivity('homework', 'Homework completed: '+h.title+' ('+((studentById(h.studentId)||{}).name||'')+')', h.completedBy); toast('Marked completed.'); route();
   }));
   el.querySelectorAll('[data-undotodo]').forEach(b=>b.addEventListener('click', ()=>{
     const h=db.homework.find(x=>x.id===b.dataset.undotodo); if(h){ h.status='open'; h.completedAt=''; h.completedBy=''; saveDB(db); route(); }
@@ -548,24 +755,30 @@ function bindTodo(el){
 }
 function renderHomeworkTab(s, el){
   const isStudent=s.role==='student';
-  if(isStudent){ el.innerHTML=`<h2>My Homework — To-Do</h2>${todoList(s.studentId)}<div style="height:14px"></div><div class="card"><h3>My Fees</h3>${db.fees.filter(f=>f.studentId===s.studentId).map(f=>`<p>${esc(f.label||'Fee')} — ₹${esc(f.amount||'')} · ${esc(f.status)} · Due ${esc(f.dueDate||'—')}</p>`).join('')||'<p class="muted">No fee reminders.</p>'}</div>`; bindTodo(el); return; }
+  if(isStudent){ el.innerHTML=`<h2>My Homework — To-Do</h2>${todoList(s.studentId)}<div style="height:14px"></div><div class="card"><h3>My Fees</h3>${db.fees.filter(f=>f.studentId===s.studentId).map(f=>`<p>${esc(f.label||'Fee')} — ₹${esc(f.amount||'')} · ${esc(f.status)} · Due ${esc(f.dueDate||'—')}${f.dueDate && f.status!=='paid' && f.dueDate<todayISO()?' <span class="pill warn">Overdue</span>':''}</p>`).join('')||'<p class="muted">No fee reminders.</p>'}</div>`; bindTodo(el); return; }
   const students=scopedStudents(s);
   const done=db.homework.filter(h=>h.status==='done' && students.some(x=>x.id===h.studentId));
   const open=db.homework.filter(h=>h.status!=='done' && students.some(x=>x.id===h.studentId));
+  const feeList=db.fees.filter(f=>students.some(x=>x.id===f.studentId));
+  const pendingFeeTotal=feeList.filter(f=>f.status!=='paid').reduce((sum,f)=>sum+(Number(f.amount)||0),0);
+  const canAssign=s.role==='admin' || s.role==='tutor';
+  let editingHwId=null, editingFeeId=null;
   el.innerHTML=`<h2>Homework &amp; Fees ${s.role==='tutor'?'(your class only)':''}</h2>
   <p class="muted">WhatsApp is one-tap via wa.me to the parent number — it opens WhatsApp with the message ready. Fully automatic background WhatsApp sending needs a WhatsApp Business API account (not connected).</p>
+  <div class="card"><p><span class="pill ok">✅ Completed (${done.length})</span> <span class="pill warn">⏳ Not yet completed (${open.length})</span> <span class="pill">Pending fees: ₹${pendingFeeTotal} (${feeList.filter(f=>f.status!=='paid').length} reminder${feeList.filter(f=>f.status!=='paid').length===1?'':'s'})</span></p></div>
+  <div style="height:14px"></div>
   <div class="card"><h3>📋 Homework Completion Board</h3>
     <p><span class="pill ok">✅ Completed (${done.length})</span> <span class="pill warn">⏳ Not yet completed (${open.length})</span></p>
     <h4>✅ Completed</h4>${done.map(h=>{ const st=studentById(h.studentId); return `<p>• ${esc(st?st.name:'?')} — ${esc(h.title)} · ${esc(h.completedAt||'')} · by ${esc(h.completedBy||'')}</p>`; }).join('')||'<p class="muted">None yet.</p>'}
     <h4>⏳ Not yet completed</h4>${open.map(h=>{ const st=studentById(h.studentId); return `<p>• ${esc(st?st.name:'?')} — ${esc(h.title)} · Due ${esc(h.dueDate||'—')}</p>`; }).join('')||'<p class="muted">All done.</p>'}
   </div><div style="height:14px"></div>
-  ${s.role==='admin'?`<div class="card"><h3>Assign homework</h3>
+  ${canAssign?`<div class="card"><h3 id="hwFormTitle">Assign homework</h3>
     <label>Student</label><select id="hwStudent">${students.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
     <label>Title</label><input id="hwTitle"><label>Details</label><textarea id="hwDetails" rows="2"></textarea>
     <label>Due date</label><input id="hwDue" type="date">
     <div style="height:10px"></div><button type="button" id="hwSave">Assign homework</button></div>
-    <div style="height:14px"></div>
-    <div class="card"><h3>Fee reminder</h3>
+    <div style="height:14px"></div>`:''}
+  ${s.role==='admin'?`<div class="card"><h3 id="feeFormTitle">Fee reminder</h3>
     <label>Student</label><select id="feeStudent">${students.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
     <div class="form-row"><div><label>Amount (₹)</label><input id="feeAmt" type="number"></div><div><label>Month / Term</label><input id="feeLabel" placeholder="e.g. December"></div></div>
     <label>Due date</label><input id="feeDue" type="date">
@@ -573,20 +786,35 @@ function renderHomeworkTab(s, el){
   <div style="height:14px"></div>
   <h3>Homework</h3>${db.homework.filter(h=>students.some(x=>x.id===h.studentId)).map(h=>{ const st=studentById(h.studentId);
     const msg=`Assalamu Alaikum, this is Noor Madrasa. Homework for ${st?st.name:''}: ${h.title} — ${h.details||''} Due: ${h.dueDate||''}.`;
-    return `<div class="card" style="margin-bottom:10px"><strong>${esc(h.title)}</strong> — ${esc(st?st.name:'?')} <span class="pill ${h.status==='done'?'ok':'warn'}">${h.status}</span>
+    const overdue=h.status!=='done' && h.dueDate && h.dueDate<todayISO();
+    return `<div class="card ${overdue?'overdue':''}" style="margin-bottom:10px"><strong>${esc(h.title)}</strong> — ${esc(st?st.name:'?')} <span class="pill ${h.status==='done'?'ok':'warn'}">${h.status}</span>${overdue?' <span class="pill warn">Overdue</span>':''}${h.whatsappSent?' <span class="pill ok">✓ Sent on WhatsApp</span>':''}
     <p class="small muted">${esc(h.details||'')} · Due ${esc(h.dueDate||'—')}</p>
-    ${st&&st.parentPhone?`<a href="${waLink(st.parentPhone, msg)}" target="_blank" rel="noopener"><button type="button" class="terra">💬 Send on WhatsApp</button></a> `:'<span class="pill warn">No parent number</span> '}
-    ${s.role==='admin'?`<button type="button" class="secondary" data-hwdel="${h.id}">Delete</button>`:''}</div>`; }).join('')||'<p class="muted">No homework yet.</p>'}
-  <h3>Fee reminders</h3>${db.fees.filter(f=>students.some(x=>x.id===f.studentId)).map(f=>{ const st=studentById(f.studentId);
+    ${st&&st.parentPhone?`<a href="${waLink(st.parentPhone, msg)}" target="_blank" rel="noopener" data-hwwa="${h.id}"><button type="button" class="terra">💬 Send on WhatsApp</button></a> `:'<span class="pill warn">No parent number</span> '}
+    ${h.status!=='done'?`<button type="button" data-hwdone="${h.id}">Mark done</button> `:`<button type="button" class="secondary" data-hwreopen="${h.id}">Reopen</button> `}
+    ${s.role==='admin'?`<button type="button" class="secondary" data-hwedit="${h.id}">Edit</button> <button type="button" class="secondary" data-hwdel="${h.id}">Delete</button>`:''}</div>`; }).join('')||'<p class="muted">No homework yet.</p>'}
+  <h3>Fee reminders</h3>${feeList.map(f=>{ const st=studentById(f.studentId);
     const msg=`Assalamu Alaikum, this is Noor Madrasa. Fee reminder for ${st?st.name:''}: ₹${f.amount} for ${f.label||''}, due ${f.dueDate||''}. Please pay at the madrasa. Jazakum Allahu Khairan.`;
-    return `<div class="card" style="margin-bottom:10px"><strong>₹${esc(f.amount)}</strong> — ${esc(st?st.name:'?')} (${esc(f.label||'')}) <span class="pill ${f.status==='paid'?'ok':'warn'}">${f.status}</span>
+    const overdue=f.status!=='paid' && f.dueDate && f.dueDate<todayISO();
+    return `<div class="card ${overdue?'overdue':''}" style="margin-bottom:10px"><strong>₹${esc(f.amount)}</strong> — ${esc(st?st.name:'?')} (${esc(f.label||'')}) <span class="pill ${f.status==='paid'?'ok':'warn'}">${f.status}</span>${overdue?' <span class="pill warn">Overdue</span>':''}${f.whatsappSent?' <span class="pill ok">✓ Sent on WhatsApp</span>':''}
     <p class="small muted">Due ${esc(f.dueDate||'—')}</p>
-    ${st&&st.parentPhone?`<a href="${waLink(st.parentPhone, msg)}" target="_blank" rel="noopener"><button type="button" class="terra">💬 Send on WhatsApp</button></a> `:''}
-    ${s.role==='admin'?`<button type="button" class="secondary" data-feedone="${f.id}">${f.status==='paid'?'Mark unpaid':'Mark paid'}</button>`:''}</div>`; }).join('')||'<p class="muted">No fee reminders yet.</p>'}`;
-  const hwSave=$('#hwSave'); if(hwSave) hwSave.addEventListener('click', ()=>{ const t=$('#hwTitle').value.trim(); if(!t){ toast('Title is required.'); return; } db.homework.push({id:uid(), studentId:$('#hwStudent').value, title:t, details:$('#hwDetails').value.trim(), dueDate:$('#hwDue').value, status:'open', completedAt:'', completedBy:''}); saveDB(db); renderPortalTab(s,'homework'); });
-  const feeSave=$('#feeSave'); if(feeSave) feeSave.addEventListener('click', ()=>{ db.fees.push({id:uid(), studentId:$('#feeStudent').value, amount:$('#feeAmt').value, label:$('#feeLabel').value.trim(), dueDate:$('#feeDue').value, status:'pending'}); saveDB(db); renderPortalTab(s,'homework'); });
+    ${st&&st.parentPhone?`<a href="${waLink(st.parentPhone, msg)}" target="_blank" rel="noopener" data-feewa="${f.id}"><button type="button" class="terra">💬 Send on WhatsApp</button></a> `:''}
+    ${s.role==='admin'?`<button type="button" class="secondary" data-feedone="${f.id}">${f.status==='paid'?'Mark unpaid':'Mark paid'}</button> <button type="button" class="secondary" data-feedit="${f.id}">Edit</button>`:''}</div>`; }).join('')||'<p class="muted">No fee reminders yet.</p>'}`;
+  const hwSave=$('#hwSave'); if(hwSave) hwSave.addEventListener('click', ()=>{ const t=$('#hwTitle').value.trim(); if(!t){ toast('Title is required.'); return; }
+    if(editingHwId){ const h=db.homework.find(x=>x.id===editingHwId); if(h){ h.studentId=$('#hwStudent').value; h.title=t; h.details=$('#hwDetails').value.trim(); h.dueDate=$('#hwDue').value; saveDB(db); } }
+    else { db.homework.push({id:uid(), studentId:$('#hwStudent').value, title:t, details:$('#hwDetails').value.trim(), dueDate:$('#hwDue').value, status:'open', completedAt:'', completedBy:'', whatsappSent:0}); saveDB(db); const st=studentById($('#hwStudent').value); logActivity('homework', 'Homework assigned to '+(st?st.name:'')+' ('+(st?st.classLevel:'')+'): '+t, s.name); }
+    editingHwId=null; renderPortalTab(s,'homework'); });
+  const feeSave=$('#feeSave'); if(feeSave) feeSave.addEventListener('click', ()=>{
+    if(editingFeeId){ const f=db.fees.find(x=>x.id===editingFeeId); if(f){ f.studentId=$('#feeStudent').value; f.amount=$('#feeAmt').value; f.label=$('#feeLabel').value.trim(); f.dueDate=$('#feeDue').value; saveDB(db); } }
+    else db.fees.push({id:uid(), studentId:$('#feeStudent').value, amount:$('#feeAmt').value, label:$('#feeLabel').value.trim(), dueDate:$('#feeDue').value, status:'pending', whatsappSent:0});
+    saveDB(db); editingFeeId=null; renderPortalTab(s,'homework'); });
+  document.querySelectorAll('[data-hwwa]').forEach(a=>a.addEventListener('click', ()=>{ const h=db.homework.find(x=>x.id===a.dataset.hwwa); if(h && !h.whatsappSent){ h.whatsappSent=1; saveDB(db); } }));
+  document.querySelectorAll('[data-feewa]').forEach(a=>a.addEventListener('click', ()=>{ const f=db.fees.find(x=>x.id===a.dataset.feewa); if(f && !f.whatsappSent){ f.whatsappSent=1; saveDB(db); } }));
+  document.querySelectorAll('[data-hwdone]').forEach(b=>b.addEventListener('click', ()=>{ const h=db.homework.find(x=>x.id===b.dataset.hwdone); if(h){ h.status='done'; h.completedAt=new Date().toISOString(); h.completedBy=s.name; saveDB(db); logActivity('homework', 'Homework marked done by '+s.name+': '+h.title+' ('+((studentById(h.studentId)||{}).name||'')+')', s.name); renderPortalTab(s,'homework'); } }));
+  document.querySelectorAll('[data-hwreopen]').forEach(b=>b.addEventListener('click', ()=>{ const h=db.homework.find(x=>x.id===b.dataset.hwreopen); if(h){ h.status='open'; h.completedAt=''; h.completedBy=''; saveDB(db); renderPortalTab(s,'homework'); } }));
+  document.querySelectorAll('[data-hwedit]').forEach(b=>b.addEventListener('click', ()=>{ const h=db.homework.find(x=>x.id===b.dataset.hwedit); if(!h) return; editingHwId=h.id; $('#hwFormTitle').textContent='Edit homework'; $('#hwStudent').value=h.studentId; $('#hwTitle').value=h.title; $('#hwDetails').value=h.details||''; $('#hwDue').value=h.dueDate||''; $('#hwSave').textContent='Save changes'; }));
   document.querySelectorAll('[data-hwdel]').forEach(b=>b.addEventListener('click', ()=>{ db.homework=db.homework.filter(h=>h.id!==b.dataset.hwdel); saveDB(db); renderPortalTab(s,'homework'); }));
   document.querySelectorAll('[data-feedone]').forEach(b=>b.addEventListener('click', ()=>{ const f=db.fees.find(x=>x.id===b.dataset.feedone); if(f){ f.status=f.status==='paid'?'pending':'paid'; saveDB(db); renderPortalTab(s,'homework'); } }));
+  document.querySelectorAll('[data-feedit]').forEach(b=>b.addEventListener('click', ()=>{ const f=db.fees.find(x=>x.id===b.dataset.feedit); if(!f) return; editingFeeId=f.id; $('#feeFormTitle').textContent='Edit fee reminder'; $('#feeStudent').value=f.studentId; $('#feeAmt').value=f.amount; $('#feeLabel').value=f.label||''; $('#feeDue').value=f.dueDate||''; $('#feeSave').textContent='Save changes'; }));
 }
 
 /* ---------- Progress ---------- */
@@ -594,66 +822,132 @@ function progressSummary(studentId){
   const recs=db.progress.filter(p=>p.studentId===studentId);
   if(!recs.length) return '<p class="muted">No progress records yet.</p>';
   return AREAS.map(a=>{ const r=[...recs].filter(x=>x.area===a).sort((x,y)=>String(y.date).localeCompare(String(x.date)))[0];
-    return r?`<p>${esc(a)}: <strong>Level ${r.level}/5</strong> <span class="muted">· ${esc(r.note||'')} (${esc(r.date||'')})</span></p>`:`<p>${esc(a)}: <span class="muted">—</span></p>`; }).join('');
+    return r?`<p>${esc(a)}: <strong>Level ${r.level}/5</strong> <span class="progress-bar" style="display:inline-block;width:120px;vertical-align:middle"><i style="width:${r.level/5*100}%"></i></span> <span class="muted">· ${esc(r.note||'')} (${esc(r.date||'')})</span></p>`:`<p>${esc(a)}: <span class="muted">—</span></p>`; }).join('');
 }
 function renderProgressTab(s, el){
   if(s.role==='student'){ el.innerHTML=`<h2>📈 My Progress</h2><div class="card">${progressSummary(s.studentId)}</div>`; return; }
   const students=scopedStudents(s);
+  let editingPrId=null;
+  const historyList=(fStu='', fArea='')=>{
+    const recs=[...db.progress].filter(p=>students.some(x=>x.id===p.studentId) && (!fStu || p.studentId===fStu) && (!fArea || p.area===fArea)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    if(!recs.length) return '<p class="muted">No progress records yet.</p>';
+    return recs.map(p=>{ const st=studentById(p.studentId);
+      return `<p>• <strong>${esc(st?st.name:'?')}</strong> — ${esc(p.area)}: Level ${p.level}/5 <span class="muted">· ${esc(p.note||'')} (${esc(p.date||'')})</span> ${s.role!=='parent'?`<button type="button" class="secondary" data-predit="${p.id}">Edit</button> <button type="button" class="danger" data-prdel="${p.id}">Delete</button>`:''}</p>`; }).join('');
+  };
   el.innerHTML=`<h2>📈 Progress Tracker ${s.role==='tutor'?'(your class only)':''}</h2>
   <p class="muted">Areas: ${AREAS.join(' · ')} — levels 1–5, with a note and date.</p>
-  ${s.role!=='parent'?`<div class="card"><h3>Add progress record</h3>
+  ${s.role!=='parent'?`<div class="card"><h3 id="prFormTitle">Add progress record</h3>
     <label>Student</label><select id="prStudent">${students.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
     <div class="form-row"><div><label>Area</label><select id="prArea">${AREAS.map(a=>`<option>${a}</option>`).join('')}</select></div>
     <div><label>Level (1–5)</label><input id="prLevel" type="number" min="1" max="5" value="3"></div></div>
     <label>Note</label><input id="prNote" placeholder="e.g. Surah Al-Fatiha — verses 1–7">
     <div style="height:10px"></div><button type="button" id="prSave">Save progress</button></div><div style="height:14px"></div>`:''}
-  ${students.map(st=>`<div class="card" style="margin-bottom:10px"><h3>${esc(st.name)}</h3>${progressSummary(st.id)}</div>`).join('')||'<div class="card">No students in scope.</div>'}`;
-  const save=$('#prSave'); if(save) save.addEventListener('click', ()=>{ db.progress.push({id:uid(), studentId:$('#prStudent').value, area:$('#prArea').value, level:Number($('#prLevel').value)||1, note:$('#prNote').value.trim(), date:todayISO()}); saveDB(db); renderPortalTab(s,'progress'); });
+  ${students.map(st=>`<div class="card" style="margin-bottom:10px"><h3>${esc(st.name)}</h3>${progressSummary(st.id)}</div>`).join('')||'<div class="card">No students in scope.</div>'}
+  <div style="height:14px"></div>
+  <div class="card"><h3>Progress history</h3>
+  <div class="form-row"><div><label>Student</label><select id="prFilterStu"><option value="">All students</option>${students.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>
+  <div><label>Area</label><select id="prFilterArea"><option value="">All areas</option>${AREAS.map(a=>`<option>${a}</option>`).join('')}</select></div></div>
+  <div id="prHistory">${historyList()}</div></div>`;
+  const save=$('#prSave'); if(save) save.addEventListener('click', ()=>{
+    if(editingPrId){ const p=db.progress.find(x=>x.id===editingPrId); if(p){ p.studentId=$('#prStudent').value; p.area=$('#prArea').value; p.level=Number($('#prLevel').value)||1; p.note=$('#prNote').value.trim(); saveDB(db); } }
+    else db.progress.push({id:uid(), studentId:$('#prStudent').value, area:$('#prArea').value, level:Number($('#prLevel').value)||1, note:$('#prNote').value.trim(), date:todayISO()});
+    saveDB(db); editingPrId=null; renderPortalTab(s,'progress');
+  });
+  const refilter=()=>{ $('#prHistory').innerHTML=historyList($('#prFilterStu').value, $('#prFilterArea').value); bindHistory(); };
+  const bindHistory=()=>{
+    document.querySelectorAll('[data-predit]').forEach(b=>b.addEventListener('click', ()=>{ const p=db.progress.find(x=>x.id===b.dataset.predit); if(!p) return; editingPrId=p.id; $('#prFormTitle').textContent='Edit progress record'; $('#prStudent').value=p.studentId; $('#prArea').value=p.area; $('#prLevel').value=p.level; $('#prNote').value=p.note||''; $('#prSave').textContent='Save changes'; }));
+    document.querySelectorAll('[data-prdel]').forEach(b=>b.addEventListener('click', ()=>{ db.progress=db.progress.filter(x=>x.id!==b.dataset.prdel); saveDB(db); renderPortalTab(s,'progress'); }));
+  };
+  bindHistory();
+  $('#prFilterStu').addEventListener('change', refilter);
+  $('#prFilterArea').addEventListener('change', refilter);
 }
 
 /* ---------- Reviews / Enquiries / Instagram / Info (portal) ---------- */
 function renderReviewsTab(s, el){
-  el.innerHTML=`<h2>Reviews</h2><p class="muted">Published reviews show on the public Reviews page, each on its own card.</p>
-  <div class="grid cols2">${db.testimonials.map(r=>`<div class="card">${reviewCard(r)}${s.role==='admin'?`<button type="button" class="secondary" data-pub="${r.id}">${r.published?'Unpublish':'Publish'}</button> <button type="button" class="danger" data-rdel="${r.id}">Delete</button>`:''}</div>`).join('')}</div>
-  ${s.role==='admin'?`<div style="height:14px"></div><div class="card"><h3>Add review</h3><label>Reviewer name</label><input id="rvName"><label>Review text</label><textarea id="rvText" rows="3"></textarea><div style="height:10px"></div><button type="button" id="rvSave">Add review</button><p class="small muted">Add only real reviews you have seen on Instagram — do not invent reviews.</p></div>`:''}`;
+  let editingRvId=null;
+  el.innerHTML=`<h2>Reviews</h2><p class="muted">Published reviews show on the public Reviews page, each on its own card, with its screenshot where one is added.</p>
+  <div class="grid cols2">${db.testimonials.map(r=>`<div class="card">${reviewCard(r)}${s.role==='admin'?`<button type="button" class="secondary" data-pub="${r.id}">${r.published?'Unpublish':'Publish'}</button> <button type="button" class="secondary" data-rvedit="${r.id}">Edit</button> <button type="button" class="danger" data-rdel="${r.id}">Delete</button>`:''}</div>`).join('')}</div>
+  ${s.role==='admin'?`<div style="height:14px"></div><div class="card"><h3 id="rvFormTitle">Add review</h3><label>Reviewer name</label><input id="rvName"><div class="form-row"><div><label>Role</label><select id="rvRole"><option>Parent</option><option>Student</option></select></div><div><label>Course</label><input id="rvCourse" placeholder="e.g. Qur'an & Tajweed"></div></div><label>Rating</label><select id="rvRating"><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select><label>Review text</label><textarea id="rvText" rows="3"></textarea><label>Screenshot URL (Instagram review screenshot — paste the image link)</label><input id="rvShot" placeholder="https://…"><div style="height:10px"></div><button type="button" id="rvSave">Add review</button><p class="small muted">Add only real reviews you have seen on Instagram — do not invent reviews. Without a screenshot link the card shows “No screenshot yet”.</p></div>`:''}`;
   document.querySelectorAll('[data-pub]').forEach(b=>b.addEventListener('click', ()=>{ const r=db.testimonials.find(x=>x.id===b.dataset.pub); if(r){ r.published=r.published?0:1; saveDB(db); renderPortalTab(s,'reviews'); } }));
   document.querySelectorAll('[data-rdel]').forEach(b=>b.addEventListener('click', ()=>{ db.testimonials=db.testimonials.filter(x=>x.id!==b.dataset.rdel); saveDB(db); renderPortalTab(s,'reviews'); }));
-  const save=$('#rvSave'); if(save) save.addEventListener('click', ()=>{ const n=$('#rvName').value.trim(), t=$('#rvText').value.trim(); if(!n||!t){ toast('Name and review text are required.'); return; } db.testimonials.push({id:uid(), reviewerName:n, reviewerRole:'Parent', rating:5, course:'', source:'Instagram', published:1, reviewText:t}); saveDB(db); renderPortalTab(s,'reviews'); });
+  document.querySelectorAll('[data-rvedit]').forEach(b=>b.addEventListener('click', ()=>{ const r=db.testimonials.find(x=>x.id===b.dataset.rvedit); if(!r) return; editingRvId=r.id; $('#rvFormTitle').textContent='Edit review'; $('#rvName').value=r.reviewerName; $('#rvRole').value=r.reviewerRole||'Parent'; $('#rvCourse').value=r.course||''; $('#rvRating').value=String(r.rating||5); $('#rvText').value=r.reviewText; $('#rvShot').value=r.screenshotUrl||''; $('#rvSave').textContent='Save changes'; }));
+  const save=$('#rvSave'); if(save) save.addEventListener('click', ()=>{ const n=$('#rvName').value.trim(), t=$('#rvText').value.trim(); if(!n||!t){ toast('Name and review text are required.'); return; }
+    if(editingRvId){ const r=db.testimonials.find(x=>x.id===editingRvId); if(r){ r.reviewerName=n; r.reviewerRole=$('#rvRole').value; r.course=$('#rvCourse').value.trim(); r.rating=Number($('#rvRating').value)||5; r.reviewText=t; r.screenshotUrl=$('#rvShot').value.trim(); saveDB(db); } }
+    else db.testimonials.push({id:uid(), reviewerName:n, reviewerRole:$('#rvRole').value, rating:Number($('#rvRating').value)||5, course:$('#rvCourse').value.trim(), source:'Instagram @_nilofar.mustaq_', published:1, screenshotUrl:$('#rvShot').value.trim(), reviewText:t});
+    saveDB(db); editingRvId=null; renderPortalTab(s,'reviews'); });
 }
 function renderEnquiriesTab(s, el){
   if(s.role!=='admin'){ el.innerHTML='<div class="card">Enquiries are visible to the admin only.</div>'; return; }
-  el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Enquiries (${db.enquiries.length})</h2><button type="button" class="secondary" id="expEnquiriesTab">Export Enquiries CSV</button></div>
+  const adminEmail=db.settings.email||'';
+  const mailto=adminEmail?('mailto:'+encodeURIComponent(adminEmail)+'?subject='+encodeURIComponent('Noor Madrasa — enquiry list')+'&body='+encodeURIComponent(db.enquiries.map(e=>`${e.name} (Age ${e.age||'—'}) — ${e.phone} — ${e.course||''} — ${e.status}`).join('\n'))):'';
+  el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Enquiries (${db.enquiries.length})</h2><button type="button" class="secondary" id="expEnquiriesTab">Export Enquiries CSV</button>
+  ${adminEmail?`<a href="${mailto}"><button type="button" class="secondary">✉️ Email List to Admin</button></a>`:`<span class="small muted">Add the admin email in Madrasa Info to email the enquiry list.</span>`}</div>
   <div style="height:10px"></div>${db.enquiries.map(e=>`
-    <div class="card" style="margin-bottom:10px"><strong>${esc(e.name)}</strong> · ${esc(e.phone)} · ${esc(e.course||'')} · <span class="pill">${esc(e.status)}</span>
-    <p class="small muted">${esc(e.message||'')} · ${esc(e.createdAt||'')}</p>
+    <div class="card" style="margin-bottom:10px"><strong>${esc(e.name)}</strong> · Age ${esc(e.age||'—')} · ${esc(e.phone)} · ${esc(e.course||'')} · <span class="pill">${esc(e.status)}</span>
+    <p class="small muted">Parent: ${esc(e.parentName||'—')} · ${esc(e.message||'')} · ${esc(e.createdAt||'')}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <a href="${waLink(e.phone, 'Assalamu Alaikum, this is Noor Madrasa. Thank you for your enquiry for '+e.name+' ('+(e.course||'')+'). We will confirm the batch and timings shortly.')}"><button type="button" class="terra">💬 WhatsApp</button></a>
+      <a href="tel:${esc(e.phone.replace(/[^0-9+]/g,''))}"><button type="button" class="secondary">📞 Call</button></a>
       <select data-status="${e.id}" style="width:auto">${['New','Contacted','Joined','Closed'].map(x=>`<option ${e.status===x?'selected':''}>${x}</option>`).join('')}</select>
       <button type="button" class="danger" data-edel="${e.id}">Delete</button>
     </div></div>`).join('')||'<div class="card">No enquiries yet.</div>'}`;
   const expEnq=$('#expEnquiriesTab'); if(expEnq) expEnq.addEventListener('click', ()=>exportEnquiriesCSV());
-  document.querySelectorAll('[data-status]').forEach(sel=>sel.addEventListener('change', ()=>{ const e=db.enquiries.find(x=>x.id===sel.dataset.status); if(e){ e.status=sel.value; saveDB(db); } }));
+  document.querySelectorAll('[data-status]').forEach(sel=>sel.addEventListener('change', ()=>{ const e=db.enquiries.find(x=>x.id===sel.dataset.status); if(e){ e.status=sel.value; saveDB(db); logActivity('enquiry', 'Enquiry '+e.name+' → '+e.status, s.name); } }));
   document.querySelectorAll('[data-edel]').forEach(b=>b.addEventListener('click', ()=>{ db.enquiries=db.enquiries.filter(x=>x.id!==b.dataset.edel); saveDB(db); renderPortalTab(s,'enquiries'); }));
 }
 function renderInstagramTab(s, el){
-  el.innerHTML=`<h2>Instagram</h2><div class="card"><h3>@_nilofar.mustaq_</h3><p>${esc(VERIFIED.bio)}</p><p class="muted">${VERIFIED.followers} followers · ${VERIFIED.posts} posts</p><a href="${VERIFIED.instagram}" target="_blank" rel="noopener"><button type="button">Open Instagram ↗</button></a></div>
-  <div style="height:14px"></div><div class="card"><h3>Announcements</h3>${db.announcements.map(a=>`<p>• ${esc(a.text)}</p>`).join('')||'<p class="muted">No announcements yet.</p>'}
-  ${s.role==='admin'?`<label>New announcement</label><input id="anText"><div style="height:10px"></div><button type="button" id="anSave">Add announcement</button>`:''}</div>`;
+  const st=db.settings;
+  el.innerHTML=`<h2>Instagram</h2><div class="card"><h3>@_nilofar.mustaq_</h3><p>${esc(st.instagramBio||VERIFIED.bio)}</p><p class="muted">${VERIFIED.followers} followers · ${VERIFIED.posts} posts</p><a href="${VERIFIED.instagram}" target="_blank" rel="noopener"><button type="button">Open Instagram ↗</button></a></div>
+  <div style="height:14px"></div><div class="card"><h3>Announcements</h3>${db.announcements.map(a=>`<p>• ${esc(a.text)} ${s.role==='admin'?`<button type="button" class="danger" data-andel="${a.id}">Delete</button>`:''}</p>`).join('')||'<p class="muted">No announcements yet.</p>'}
+  ${s.role==='admin'?`<label>New announcement</label><input id="anText"><div style="height:10px"></div><button type="button" id="anSave">Add announcement</button>`:''}</div>
+  ${s.role==='admin'?`<div style="height:14px"></div><div class="card"><h3>Instagram profile text</h3>
+  <label>Bio (shown on the public Instagram page)</label><textarea id="inBio" rows="2">${esc(st.instagramBio||'')}</textarea>
+  <label>Classes (shown on the public Instagram page)</label><textarea id="inClasses" rows="2">${esc(st.instagramClasses||'')}</textarea>
+  <div style="height:10px"></div><button type="button" id="inIgSave">Save Instagram text</button>
+  <p class="small muted">Leave empty to use the verified bio and class note.</p></div>`:''}`;
   const save=$('#anSave'); if(save) save.addEventListener('click', ()=>{ const t=$('#anText').value.trim(); if(!t) return; db.announcements.push({id:uid(), text:t}); saveDB(db); renderPortalTab(s,'instagram'); });
+  document.querySelectorAll('[data-andel]').forEach(b=>b.addEventListener('click', ()=>{ db.announcements=db.announcements.filter(a=>a.id!==b.dataset.andel); saveDB(db); renderPortalTab(s,'instagram'); }));
+  const igSave=$('#inIgSave'); if(igSave) igSave.addEventListener('click', ()=>{ db.settings.instagramBio=$('#inBio').value.trim(); db.settings.instagramClasses=$('#inClasses').value.trim(); saveDB(db); toast('Saved.'); });
 }
 function renderInfoTab(s, el){
   if(s.role!=='admin'){ el.innerHTML='<div class="card">Madrasa Info is editable by the admin only.</div>'; return; }
   const st=db.settings;
+  const log=[...db.activityLog].sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
   el.innerHTML=`<h2>Madrasa Info</h2><div class="card">
     <label>Madrasa name</label><input id="inName" value="${esc(st.madrasaName)}">
     <label>Timings</label><input id="inTimings" value="${esc(st.timings)}">
     <label>Phone</label><input id="inPhone" value="${esc(st.phone)}" placeholder="Add the real phone number — do not invent one">
     <label>Email</label><input id="inEmail" value="${esc(st.email)}">
     <label>WhatsApp number</label><input id="inWa" value="${esc(st.whatsapp)}">
+    <label>Address</label><input id="inAddress" value="${esc(st.address||'')}">
+    <label>Principal name</label><input id="inPrincipal" value="${esc(st.principalName||'')}">
+    <label>Admission note (shown on the About page)</label><textarea id="inAdmissionNote" rows="2">${esc(st.admissionNote||'')}</textarea>
     <label>About</label><textarea id="inAbout" rows="3">${esc(st.about)}</textarea>
     <div style="height:10px"></div><button type="button" id="inSave">Save info</button>
-    <p class="small muted">Contact details appear in the footer and on About / Admission once you add them here.</p></div>`;
-  $('#inSave').addEventListener('click', ()=>{ db.settings.madrasaName=$('#inName').value.trim()||'Noor Madrasa'; db.settings.timings=$('#inTimings').value.trim(); db.settings.phone=$('#inPhone').value.trim(); db.settings.email=$('#inEmail').value.trim(); db.settings.whatsapp=$('#inWa').value.trim(); db.settings.about=$('#inAbout').value.trim(); saveDB(db); toast('Saved.'); });
+    <p class="small muted">Contact details appear in the footer and on About / Admission once you add them here. Instagram bio and classes are edited in the Instagram tab.</p></div>
+  <div style="height:14px"></div><div class="card"><h3>How login works here</h3>
+    <p><strong>Admin</strong> — Nilofar only, with the PIN she set on first login. Nothing else can log in as admin. 5 wrong attempts lock logins for 5 minutes.</p>
+    <p><strong>Tutor</strong> — name as added by the admin + a PIN set on this device at first login. Tutors see only their own class’s students, timetable, homework and progress.</p>
+    <p><strong>Student</strong> — name + the PIN the admin gave them (set in the Students tab). Students see only their own portal: attendance, class times with Join Class links, homework to-do and progress. They cannot set or reset their own PIN.</p>
+    <p><strong>Parent</strong> — parent phone number + the Parent PIN the admin gave them. Read-only, sees only their own children, and never sees class join links.</p></div>
+  <div style="height:14px"></div><div class="card"><h3>Activity Log</h3>
+    ${log.map(e=>`<p class="small">• ${esc(e.createdAt?e.createdAt.slice(0,10):'')} — <strong>${esc(e.kind||'')}</strong> — ${esc(e.detail)}${e.actor?` <span class="muted">(by ${esc(e.actor)})</span>`:''}</p>`).join('')||'<p class="muted">No activity recorded yet.</p>'}</div>
+  <div style="height:14px"></div><div class="card"><h3>Website Audit &amp; Launch Report</h3>
+    <p class="small">Checked on this build (standalone, localStorage):</p>
+    <ul class="small">
+      <li>✅ Admin login: Nilofar only; 5 wrong PINs lock logins for 5 minutes; PINs stored only as SHA-256 hashes, never in code.</li>
+      <li>✅ Student / parent PINs are admin-only — students and parents cannot set or reset their own PIN.</li>
+      <li>✅ Admission needs parent/guardian consent; the same phone cannot submit a second open enquiry.</li>
+      <li>✅ Class capacity with seats-left shown; class join links only in the enrolled student’s own portal, never public, never to parents.</li>
+      <li>✅ Tutors see only their own class’s students, homework and progress.</li>
+      <li>✅ Activity log records students, PINs, enquiries, attendance and homework changes.</li>
+      <li>✅ Public pages: Home, Reviews, Admission, Instagram, Tutors, About, Privacy, Terms, Refund.</li>
+      <li>⚠️ Not yet automatic: WhatsApp is one-tap wa.me (opens WhatsApp with the message ready) — fully automatic background WhatsApp needs a WhatsApp Business API account, not connected.</li>
+      <li>⚠️ No admin email has been provided yet, so enquiry-confirmation mail is not set up; add the email above and the “Email List to Admin” button appears in Enquiries.</li>
+      <li>⚠️ Data is stored in this browser (localStorage) until Supabase is connected — see README for the upgrade path.</li>
+    </ul></div>`;
+  $('#inSave').addEventListener('click', ()=>{ db.settings.madrasaName=$('#inName').value.trim()||'Noor Madrasa'; db.settings.timings=$('#inTimings').value.trim(); db.settings.phone=$('#inPhone').value.trim(); db.settings.email=$('#inEmail').value.trim(); db.settings.whatsapp=$('#inWa').value.trim(); db.settings.address=$('#inAddress').value.trim(); db.settings.principalName=$('#inPrincipal').value.trim(); db.settings.admissionNote=$('#inAdmissionNote').value.trim(); db.settings.about=$('#inAbout').value.trim(); saveDB(db); toast('Saved.'); });
 }
 
 /* ---------- Init ---------- */

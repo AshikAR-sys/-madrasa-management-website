@@ -65,8 +65,8 @@ Data is stored in the browser (`localStorage`, key `noor_madrasa_db_v1`). Cleari
    ```bash
    printf '<your-pin>' | shasum -a 256
    ```
-3. Option A — first run in the app: log in as Admin / Nilofar with your chosen PIN once; the app stores only the hash in that browser.
-4. Option B — Vercel: set `ADMIN_PIN_HASH` to that hash in Vercel Dashboard → Project → Settings → Environment Variables, then redeploy. The static build reads it at build time (see `.env.example`).
+3. First run in the app: log in as Admin / Nilofar with your chosen PIN once; the app stores only the hash in that browser (localStorage key `noor_admin_hash`).
+   There is no build step, so no environment variable is read — `ADMIN_PIN_HASH` does nothing in this static build and must be left empty (see `.env.example`).
 
 If you lose the PIN, clear the site data for that browser and set it again on first login (admin only).
 
@@ -81,7 +81,7 @@ If you lose the PIN, clear the site data for that browser and set it again on fi
    ```
    (If the repo was just created empty on github.com, the push above works. Do not push `.env` — it is gitignored.)
 2. In Vercel: **Add New → Project → Import** the repo. Framework: **Other**. Build command: leave empty (static). Output directory: `.` (root).
-3. Environment variables (optional for now): `ADMIN_PIN_HASH` — see above. Leave Supabase vars empty until you upgrade.
+3. Environment variables: none needed for the standalone build. Leave Supabase vars empty until you upgrade.
 4. Deploy. Vercel gives you a `https://…vercel.app` link. Add a custom domain in Vercel → Settings → Domains when you have one; Vercel issues HTTPS automatically.
 5. Test: open the public link, check Home / Reviews / Admission / Login, log in as Admin, add one test student, set a PIN, log out, log in as that student.
 
