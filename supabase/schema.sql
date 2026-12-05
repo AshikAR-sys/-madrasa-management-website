@@ -20,8 +20,11 @@ create table if not exists tutors (
   class_level text,
   phone text,
   bio text,
+  pin_hash text,             -- SHA-256 hash only, never a plain PIN; set by the admin
   created_at timestamptz default now()
 );
+-- Live projects created before this column existed need it added:
+alter table tutors add column if not exists pin_hash text;
 create table if not exists students (
   id text primary key default gen_random_uuid()::text,
   name text not null,

@@ -153,6 +153,11 @@ if(!Array.isArray(db.activityLog)) db.activityLog=[];
 if(typeof db.adminPinHash!=='string') db.adminPinHash='';
 if(typeof db.enquiriesSeenAt!=='string') db.enquiriesSeenAt='';
 if(!Array.isArray(db.attendanceMeta)) db.attendanceMeta={};
+// Tutor PINs are admin-set and hashed (like student PINs). Older tutor
+// records have no pinHash — fill it in, and drop any old self-set
+// per-device tutor PINs so they can never be used to log in again.
+(db.tutors||[]).forEach(t=>{ if(typeof t.pinHash!=='string') t.pinHash=''; });
+try{ if(typeof localStorage!=='undefined' && localStorage.length!==undefined){ const dead=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf('noor_tutor_pin_')===0) dead.push(k); } dead.forEach(k=>localStorage.removeItem(k)); } }catch(e){}
 if(!db.settings) db.settings=defaultDB().settings;
 for(const k of ['address','principalName','admissionNote','instagramBio','instagramClasses']) if(db.settings[k]===undefined) db.settings[k]='';
 // Activity log (admin audit view): newest first when shown.
@@ -429,7 +434,7 @@ function renderInstagram(){
 function renderTutors(){
   const list=db.tutors.length?db.tutors:[];
   $('#app').innerHTML=`<h1>Our Tutors</h1><p class="muted">Qualifications are shown where the admin has added them. ${db.tutors.length? '' : 'Tutor profiles are added by the admin — no names are invented here.'}</p>
-  <div class="grid cols2">${list.map(t=>`<div class="card"><h3>${esc(t.name)}</h3><p class="muted">${esc(t.subject||'')} · ${esc(t.qualification||'')}</p>${t.phone?`<p class="small">📞 ${esc(t.phone)}</p>`:''}<p>${esc(t.bio||'')}</p></div>`).join('') || '<div class="card">Tutor profiles coming soon — the admin adds them in the portal.</div>'}</div>`;
+  <div class="grid cols2">${list.map(t=>`<div class="card"><h3>${esc(t.name)}</h3><p class="muted">${esc(t.subject||'')} · ${esc(t.qualification||'')}</p><p>${esc(t.bio||'')}</p></div>`).join('') || '<div class="card">Tutor profiles coming soon — the admin adds them in the portal.</div>'}</div>`;
 }
 function renderAbout(){
   const st=db.settings;
@@ -450,25 +455,25 @@ function renderLegal(kind){
 function renderLogin(){
   const s=getSession();
   if(s){ location.hash='#/portal'; return; }
-  $('#app').innerHTML=`<h1>Portal Login</h1><p class="muted">Admin, Tutor, Student or Parent — choose your role. Students and parents use the PIN the admin gave them.</p>
+  $('#app').innerHTML=`<h1>Portal Login</h1><p class="muted">Admin, Tutor, Student or Parent — choose your role. Tutors, students and parents use the PIN the admin gave them.</p>
   <div class="card" style="max-width:520px">
     <label for="role">Role</label><select id="role"><option value="admin">Admin</option><option value="tutor">Tutor</option><option value="student">Student</option><option value="parent">Parent</option></select>
     <div id="loginFields"></div>
     <p id="loginErr" class="small error"></p>
     <button type="button" id="loginBtn">Log in</button>
     <p class="small muted" id="loginHint"></p>
-    <p class="small"><button type="button" class="secondary" id="forgotBtn">Forgot PIN?</button> <span class="muted">Admin: use the PIN you set. Tutors: your PIN is set on this device. Students/Parents: ask the admin for a PIN.</span></p>
+    <p class="small"><button type="button" class="secondary" id="forgotBtn">Forgot PIN?</button> <span class="muted">Admin: use the PIN you set. Tutors, Students and Parents: ask the admin for a PIN.</span></p>
   </div>`;
   const fields=()=>{ const r=$('#role').value;
     if(r==='admin') return `<label for="lName">Admin name</label><input id="lName" value="Nilofar" autocomplete="name"><label for="lPin">PIN</label><input id="lPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="4–6 digit PIN">`;
-    if(r==='tutor') return `<label for="lName">Tutor name</label><input id="lName" placeholder="Your name as added by the admin"><label for="lPin">PIN</label><input id="lPin" type="password" inputmode="numeric" placeholder="Your tutor PIN">`;
+    if(r==='tutor') return `<label for="lName">Tutor name</label><input id="lName" placeholder="Your name as added by the admin"><label for="lPin">PIN</label><input id="lPin" type="password" inputmode="numeric" placeholder="PIN given by the admin">`;
     if(r==='student') return `<label for="lName">Student name</label><input id="lName" placeholder="Student name"><label for="lPin">PIN given by admin</label><input id="lPin" type="password" inputmode="numeric">`;
     return `<label for="lName">Parent phone number</label><input id="lName" inputmode="tel" placeholder="Parent WhatsApp number"><label for="lPin">Parent PIN given by admin</label><input id="lPin" type="password" inputmode="numeric">`;
   };
   $('#loginFields').innerHTML=fields();
   $('#loginHint').textContent='Admin login works only for Nilofar. Her PIN is set once and shared across devices — a new device cannot set its own admin PIN. The PIN is never stored in plain text — see README.';
   $('#role').addEventListener('change', ()=>{ $('#loginFields').innerHTML=fields(); $('#loginErr').textContent=''; });
-  $('#forgotBtn').addEventListener('click', ()=>{ toast('Students/Parents: ask the admin to set or change your PIN. Tutors: your PIN can be reset on this device by the admin.'); });
+  $('#forgotBtn').addEventListener('click', ()=>{ toast('Tutors, Students and Parents: ask the admin to set or change your PIN.'); });
   $('#loginBtn').addEventListener('click', async ()=>{
     if(locked()){ $('#loginErr').textContent='Too many wrong attempts — try again in 5 minutes.'; return; }
     const role=$('#role').value, name=$('#lName').value.trim(), pin=$('#lPin').value.trim();
@@ -522,9 +527,11 @@ function renderLogin(){
     }
     if(role==='tutor'){
       const t=tutorByName(name); if(!t){ recordFail(); $('#loginErr').textContent='Tutor not found — ask the admin to add you.'; return; }
-      const key='noor_tutor_pin_'+t.id; const stored=localStorage.getItem(key); const h=await sha256(pin);
-      if(!stored){ localStorage.setItem(key, h); setSession({role:'tutor', name:t.name, tutorId:t.id, v:3}); location.hash='#/portal'; return; }
-      if(h!==stored){ recordFail(); $('#loginErr').textContent='Wrong PIN.'; return; }
+      // Tutor PINs are admin-only (set in the Tutors tab, hashed, synced).
+      // Any old self-set per-device PIN is ignored and cleaned up.
+      try{ localStorage.removeItem('noor_tutor_pin_'+t.id); }catch(e){}
+      if(!t.pinHash){ $('#loginErr').textContent='No PIN set yet — ask the admin.'; return; }
+      if(await sha256(pin)!==t.pinHash){ recordFail(); $('#loginErr').textContent='Wrong PIN.'; return; }
       setSession({role:'tutor', name:t.name, tutorId:t.id, v:3}); location.hash='#/portal'; return;
     }
     if(role==='student'){
@@ -938,9 +945,21 @@ function renderTimetableTab(s, el){
 }
 function renderTutorsTab(s, el){
   el.innerHTML=`<h2>Tutors</h2><div class="grid cols2">${db.tutors.map(t=>`<div class="card"><h3>${esc(t.name)}</h3><p class="muted">${esc(t.subject||'')} · ${esc(t.qualification||'')}</p>${t.phone?`<p class="small">📞 ${esc(t.phone)}</p>`:''}<p>${esc(t.bio||'')}</p>
-  ${s.role==='admin'?`<button type="button" class="secondary" data-tuedit="${t.id}">Edit</button> <button type="button" class="danger" data-tdel="${t.id}">Delete</button>`:''}</div>`).join('') || '<div class="card">No tutors added yet.</div>'}</div>
+  ${s.role==='admin'?`<span class="pill ${t.pinHash?'ok':'warn'}">${t.pinHash?'Login PIN set':'No login PIN'}</span> <button type="button" data-tupin="${t.id}">Set / Change tutor PIN</button>${t.pinHash?` <button type="button" class="secondary" data-rmtupin="${t.id}">Remove tutor PIN</button>`:''}<br><button type="button" class="secondary" data-tuedit="${t.id}">Edit</button> <button type="button" class="danger" data-tdel="${t.id}">Delete</button>`:''}</div>`).join('') || '<div class="card">No tutors added yet.</div>'}</div>
   ${s.role==='admin'?`<div style="height:14px"></div><div class="card"><h3 id="tuFormTitle">Add tutor</h3><div class="form-row"><div><label>Name</label><input id="tuName"></div><div><label>Subject</label><input id="tuSub"></div></div><label>Qualification</label><input id="tuQual"><label>Phone</label><input id="tuPhone" inputmode="tel"><label>Class / Level</label><input id="tuClass"><div style="height:10px"></div><button type="button" id="tuSave">Save tutor</button></div>`:''}`;
   document.querySelectorAll('[data-tdel]').forEach(b=>b.addEventListener('click', ()=>{ db.tutors=db.tutors.filter(t=>t.id!==b.dataset.tdel); saveDB(db); renderPortalTab(s,'tutors'); }));
+  // Tutor PINs are admin-only, like student PINs: the admin sets the PIN
+  // (hashed, synced) and gives it to the tutor. Tutors cannot set one.
+  document.querySelectorAll('[data-tupin]').forEach(b=>b.addEventListener('click', async ()=>{
+    const pin=prompt('Enter a 4–6 digit PIN for this tutor (admin only). The tutor will use it to log in.'); if(!pin) return;
+    if(!/^\d{4,6}$/.test(pin)){ toast('PIN must be 4–6 digits.'); return; }
+    const t=db.tutors.find(x=>x.id===b.dataset.tupin); if(!t) return;
+    t.pinHash=await sha256(pin); saveDB(db); logActivity('tutor', 'Login PIN set for tutor: '+t.name); toast('Tutor PIN set.'); renderPortalTab(s,'tutors');
+  }));
+  document.querySelectorAll('[data-rmtupin]').forEach(b=>b.addEventListener('click', ()=>{
+    const t=db.tutors.find(x=>x.id===b.dataset.rmtupin); if(!t) return;
+    t.pinHash=''; saveDB(db); logActivity('tutor', 'Login PIN removed for tutor: '+t.name); toast('Tutor PIN removed.'); renderPortalTab(s,'tutors');
+  }));
   let editingTuId=null;
   document.querySelectorAll('[data-tuedit]').forEach(b=>b.addEventListener('click', ()=>{
     const t=db.tutors.find(x=>x.id===b.dataset.tuedit); if(!t) return;
@@ -952,7 +971,7 @@ function renderTutorsTab(s, el){
   const save=$('#tuSave'); if(save) save.addEventListener('click', ()=>{ const n=$('#tuName').value.trim(); if(!n){ toast('Name is required.'); return; }
     const vals={name:n, subject:$('#tuSub').value.trim(), qualification:$('#tuQual').value.trim(), phone:$('#tuPhone').value.trim(), classLevel:$('#tuClass').value.trim()};
     if(editingTuId){ const t=db.tutors.find(x=>x.id===editingTuId); Object.assign(t, vals); }
-    else db.tutors.push({id:uid(), ...vals, bio:''});
+    else db.tutors.push({id:uid(), ...vals, bio:'', pinHash:''});
     saveDB(db); renderPortalTab(s,'tutors');
   });
 }
@@ -1150,7 +1169,7 @@ function renderInfoTab(s, el){
     <p class="small muted">Contact details appear in the footer and on About / Admission once you add them here. Instagram bio and classes are edited in the Instagram tab.</p></div>
   <div style="height:14px"></div><div class="card"><h3>How login works here</h3>
     <p><strong>Admin</strong> — Nilofar only. Her PIN is set once and stored in the shared database, so it works on every device and nobody else can set an admin PIN. Change it in the card below — the current PIN is required. 5 wrong attempts lock logins for 5 minutes.</p>
-    <p><strong>Tutor</strong> — name as added by the admin + a PIN set on this device at first login. Tutors see only their own class’s students, timetable, homework and progress.</p>
+    <p><strong>Tutor</strong> — name as added by the admin + the PIN the admin gave them. Tutors see only their own class’s students, timetable, homework and progress.</p>
     <p><strong>Student</strong> — name + the PIN the admin gave them (set in the Students tab). Students see only their own portal: attendance, class times with Join Class links, homework to-do and progress. They cannot set or reset their own PIN.</p>
     <p><strong>Parent</strong> — parent phone number + the Parent PIN the admin gave them. Read-only, sees only their own children, and never sees class join links.</p></div>
   <div style="height:14px"></div><div class="card"><h3>Change admin PIN</h3>
@@ -1225,8 +1244,8 @@ function sbNum(v){ return (v===''||v===undefined||v===null)?null:Number(v); }
 function sbInt(v){ const n=sbNum(v); return (n===null||isNaN(n))?null:Math.trunc(n); }
 function sbCanon(v){ if(v===null||typeof v!=='object') return JSON.stringify(v); if(Array.isArray(v)) return '['+v.map(sbCanon).join(',')+']'; return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+sbCanon(v[k])).join(',')+'}'; }
 const SB_MAP={
-  tutors:{ toRow:t=>({id:t.id, name:t.name, subject:t.subject||null, qualification:t.qualification||null, class_level:t.classLevel||null, phone:t.phone||null, bio:t.bio||null}),
-    fromRow:r=>({id:r.id, name:r.name, subject:r.subject||'', qualification:r.qualification||'', classLevel:r.class_level||'', phone:r.phone||'', bio:r.bio||''}) },
+  tutors:{ toRow:t=>({id:t.id, name:t.name, subject:t.subject||null, qualification:t.qualification||null, class_level:t.classLevel||null, phone:t.phone||null, bio:t.bio||null, pin_hash:t.pinHash||null}),
+    fromRow:r=>({id:r.id, name:r.name, subject:r.subject||'', qualification:r.qualification||'', classLevel:r.class_level||'', phone:r.phone||'', bio:r.bio||'', pinHash:r.pin_hash||''}) },
   students:{ toRow:s=>({id:s.id, name:s.name, age:sbInt(s.age), class_level:s.classLevel||null, parent_name:s.parentName||null, parent_phone:s.parentPhone||null, address:s.address||null, login_pin_hash:s.pinHash||null, parent_pin_hash:s.parentPinHash||null, notes:s.notes||null}),
     fromRow:r=>({id:r.id, name:r.name, age:(r.age===null||r.age===undefined)?'':r.age, classLevel:r.class_level||'', parentName:r.parent_name||'', parentPhone:r.parent_phone||'', address:r.address||'', pinHash:r.login_pin_hash||'', parentPinHash:r.parent_pin_hash||'', notes:r.notes||''}) },
   timetable:{ toRow:t=>({id:t.id, day:t.day, time:t.time, subject:t.subject||null, class_level:t.classLevel||null, tutor:t.tutor||null, capacity:sbInt(t.capacity), meeting_link:t.meetingLink||null}),
