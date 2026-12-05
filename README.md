@@ -56,7 +56,7 @@ npm run dev    # serves on http://localhost:5173
 npm test       # node --check app.js
 ```
 
-Data is stored in the browser (`localStorage`, key `noor_madrasa_db_v1`). Clearing site data clears it — that is the standalone demo behaviour. For real use, move to Supabase (below).
+Data is cached in the browser (`localStorage`, key `noor_madrasa_db_v1`) so the site renders instantly and works offline. When Supabase is configured (see below), that cache syncs to the shared cloud database — enquiries, students, attendance, homework, fees, progress, tutors and reviews are then the same on every device. Clearing site data clears only the local cache; the cloud copy stays.
 
 ## Admin PIN setup
 
@@ -81,16 +81,68 @@ If you lose the PIN, clear the site data for that browser and set it again on fi
    ```
    (If the repo was just created empty on github.com, the push above works. Do not push `.env` — it is gitignored.)
 2. In Vercel: **Add New → Project → Import** the repo. Framework: **Other**. Build command: leave empty (static). Output directory: `.` (root).
-3. Environment variables: none needed for the standalone build. Leave Supabase vars empty until you upgrade.
+3. Environment variables: none needed for the standalone build. For shared cross-device data, set `SUPABASE_URL` + `SUPABASE_ANON_KEY` (see “Supabase” below) and redeploy.
 4. Deploy. Vercel gives you a `https://…vercel.app` link. Add a custom domain in Vercel → Settings → Domains when you have one; Vercel issues HTTPS automatically.
 5. Test: open the public link, check Home / Reviews / Admission / Login, log in as Admin, add one test student, set a PIN, log out, log in as that student.
 
-## Supabase upgrade path (when you are ready)
+## Supabase — shared data across all devices (setup)
 
-1. Create a Supabase project. Run `supabase/schema.sql` in SQL Editor.
-2. Enable Row Level Security on every table and add policies: students read only their own row, tutors only their class, parents only their children, admins manage all. Never expose the service-role key in frontend code.
-3. Replace the `loadDB` / `saveDB` localStorage layer in `app.js` with Supabase JS client calls using `SUPABASE_URL` + `SUPABASE_ANON_KEY` (set those in Vercel env vars).
-4. Add a server-side function (Supabase Edge Function / Vercel Function) for admin email + WhatsApp Business API sending — that is where secrets live, never in the browser.
+This is what makes an enquiry sent from any phone show up in the admin
+portal. The site has no build step, so the keys are **not** baked into
+the files: at run time the app calls `/api/config.js` (a Vercel
+Serverless Function in this repo) which reads `SUPABASE_URL` and
+`SUPABASE_ANON_KEY` from Vercel env vars. Without those vars the site
+keeps working exactly as before, on localStorage only (data on one
+device). The footer shows “✓ Synced — shared across devices” when
+Supabase is live, or “Data on this device only” when it is not.
+
+Exact steps:
+
+1. **Create a Supabase project** (free tier is enough): https://supabase.com
+   → New project → pick a name, a database password (save it), a region
+   close to India (e.g. Mumbai / Singapore) → Create.
+2. **Run the schema:** Supabase Dashboard → SQL Editor → New query →
+   paste the whole `supabase/schema.sql` → Run. It creates all tables
+   and enables Row Level Security (see the honest note below).
+3. **Copy the keys:** Dashboard → Settings → API → copy the **Project
+   URL** and the **anon / public key** (NOT the service-role key).
+4. **Set Vercel env vars:** Vercel → project `noor-madrasa` → Settings →
+   Environment Variables → add `SUPABASE_URL` = the Project URL and
+   `SUPABASE_ANON_KEY` = the anon key, for **Production** → Save.
+5. **Redeploy:** Vercel → Deployments → ⋯ on the latest deployment →
+   Redeploy (env vars only apply to new deployments).
+6. **Verify cross-device sync** (do this before telling parents):
+   - Phone A (any browser): open the site → Admission → submit a test
+     enquiry with your own number.
+   - Phone B (admin's phone): open the site → Portal Login → Admin →
+     Enquiries — the test enquiry must be there within ~60 seconds
+     (the site re-pulls every minute; reload the page to see it at once).
+   - Delete the test enquiry from the admin portal, then check Phone A
+     again — it must be gone there too.
+   - Footer must say “✓ Synced — shared across devices” on both phones.
+7. **First-sync rule:** the FIRST device to open the site after Supabase
+   is connected uploads its local data to the cloud (seeds: student
+   ashik, enquiry rasool, the 4 reviews). Open the site first on the
+   device that has the most complete data. After that, the cloud wins:
+   a delete made on one device propagates to the others on their next
+   pull. Two devices editing the same record at the same moment: the
+   last save wins.
+
+### Supabase security — read this honestly
+
+Row Level Security is ON, but the site has **no Supabase Auth login** —
+it uses its own PIN logins, and the portal talks to Supabase with the
+same anonymous key as the public pages. So anyone who reads the anon
+key out of the site's JavaScript can read and write every row through
+the Supabase API directly. That includes the student/parent PIN hashes
+(SHA-256 of a 4–6 digit PIN — brute-forceable offline by a determined
+person). The **admin PIN is NOT in Supabase at all** — it stays
+per-device in the admin's own browser, and the admin sets it once on
+each device she uses. Do not tell anyone the data is “fully secure”.
+Real admin-only protection is a future upgrade: Supabase Auth (admin
+signs in with email) + policies that check `auth.uid()` + server-side
+PIN verification. Until then, the sync is convenient and shared, not
+locked down.
 
 ## Manual test checklist
 
@@ -111,6 +163,6 @@ If you lose the PIN, clear the site data for that browser and set it again on fi
 - Real madrasa WhatsApp number, email and phone (add in Madrasa Info)
 - Real tutor names + qualifications and the ~50 student names
 - Custom domain (if you want one instead of the Vercel link)
-- Supabase project + keys, if you want shared data across all 8 tutors' phones (localStorage is per-device only)
+- Supabase project + keys, for shared data across all devices (see “Supabase” above — without it, enquiries from another phone stay on that phone)
 - WhatsApp Business API / Twilio account, if you want fully automatic background WhatsApp sending
 - Admin PIN — set it yourself, do not share it

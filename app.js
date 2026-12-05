@@ -1,11 +1,16 @@
 /* Noor Madrasa — standalone deployable build.
-   Data: localStorage only. No API keys, no secrets, no hardcoded PIN.
-   Admin is Nilofar only. The admin PIN is NEVER in this file.
-   The admin sets a PIN once, on first login in the app; it is stored
-   only as a SHA-256 hash in that browser (localStorage key
-   noor_admin_hash). There is no build step, so no environment variable
-   can be injected into this static build — ADMIN_PIN_HASH below is
-   always '' and Vercel env vars do not change the login. */
+   Data: localStorage cache + optional Supabase sync (see below).
+   No API keys, no secrets, no hardcoded PIN in this file.
+   Admin is Nilofar only. The admin PIN is NEVER in this file and is
+   NEVER synced to Supabase — it stays per-device in the admin's own
+   browser (localStorage key noor_admin_hash), so the admin sets it once
+   on each device she uses. Student/parent PIN hashes ARE in the shared
+   data (they have to be, so students can log in from any device) — see
+   the honest security note in supabase/schema.sql and README.md.
+   Supabase config is NOT in this file: the app fetches it at run time
+   from /api/config.js (Vercel env vars) or window.__SUPABASE__ (local
+   dev override, see config.example.js). Without config the site works
+   exactly as before, on localStorage only. */
 'use strict';
 const ADMIN_NAME = 'Nilofar';
 const ADMIN_PIN_HASH = ''; // always empty in this static build (no build step, no env injection) — see header comment
@@ -59,6 +64,18 @@ function enquiryPhone(e){
   if(digits.length===10) return '+91'+digits;
   return digits?'+'+digits:'';
 }
+/* ---------- Supabase sync (optional, cross-device) ----------
+   The site renders immediately from the localStorage cache, so it works
+   offline and before Supabase is set up. When Supabase IS configured:
+   on boot the app pulls the shared data and replaces the local copy
+   (first pull merges local-only rows in, so nothing is lost); every
+   saveDB() also schedules a debounced push (~1s); and the app re-pulls
+   every 60s + when the tab becomes visible, so an enquiry sent from
+   another phone appears in the admin portal without a reload. */
+let SB=null, sbReady=false, sbFirstPull=true, sbSyncTimer=null, sbPollTimer=null, sbLastError='', sbApplyingRemote=false, sbRemoteIds={};
+let sbPushing=false, sbPushQueued=false;
+function scheduleSync(){ if(!SB||!sbReady||sbApplyingRemote) return; clearTimeout(sbSyncTimer); sbSyncTimer=setTimeout(()=>{ sbPushSafe().catch(()=>{}); }, 1000); }
+function updateSyncBadge(){ const el=document.getElementById('syncStatus'); if(!el) return; el.textContent = !SB ? 'Data on this device only' : !sbReady ? 'Connecting to shared data…' : sbLastError ? 'Sync failed — saved on this device' : '✓ Synced — shared across devices'; }
 function defaultDB(){
   return {
     settings:{ madrasaName:'Noor Madrasa', tagline:'Ilm • Iman • Amal', timings:'Mon–Sat • 4:30 PM – 7:30 PM', phone:'', email:'', whatsapp:'', address:'', principalName:'', admissionNote:'', instagramBio:'', instagramClasses:'', about:'A caring place for Qur\'an, Arabic and Islamic learning for children. We focus on strong basics, good akhlaq, and love for the Deen.' },
@@ -97,7 +114,7 @@ function defaultDB(){
   };
 }
 function loadDB(){ try{ const raw=localStorage.getItem(DB_KEY); if(raw) return JSON.parse(raw); }catch(e){} const db=defaultDB(); saveDB(db); return db; }
-function saveDB(db){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+function saveDB(db){ try{ localStorage.setItem(DB_KEY, JSON.stringify(db)); }catch(e){} if(!sbApplyingRemote) scheduleSync(); }
 let db = loadDB();
 // Older saved data may lack newer collections — fill them in, keep the rest.
 if(!Array.isArray(db.activityLog)) db.activityLog=[];
@@ -107,6 +124,7 @@ for(const k of ['address','principalName','admissionNote','instagramBio','instag
 // Activity log (admin audit view): newest first when shown.
 function logActivity(kind, detail, actor){
   db.activityLog.push({id:uid(), kind, detail, actor: actor || '', createdAt: new Date().toISOString()});
+  if(db.activityLog.length>200) db.activityLog=db.activityLog.slice(-200); // keep the shared log small
   saveDB(db);
 }
 function getSession(){ try{ return JSON.parse(localStorage.getItem(SESSION_KEY)||'null'); }catch(e){ return null; } }
@@ -1024,10 +1042,198 @@ function renderInfoTab(s, el){
       <li>✅ Public pages: Home, Reviews, Admission, Instagram, Tutors, About, Privacy, Terms, Refund.</li>
       <li>⚠️ Not yet automatic: WhatsApp is one-tap wa.me (opens WhatsApp with the message ready) — fully automatic background WhatsApp needs a WhatsApp Business API account, not connected.</li>
       <li>⚠️ No admin email has been provided yet, so enquiry-confirmation mail is not set up; add the email above and the “Email List to Admin” button appears in Enquiries.</li>
-      <li>⚠️ Data is stored in this browser (localStorage) until Supabase is connected — see README for the upgrade path.</li>
+      ${SB?'<li>✅ Data is shared across devices via Supabase — enquiries from any phone appear in the admin portal.</li>':'<li>⚠️ Data is stored in this browser (localStorage) until Supabase is connected — see README for the upgrade path.</li>'}
     </ul></div>`;
   $('#inSave').addEventListener('click', ()=>{ db.settings.madrasaName=$('#inName').value.trim()||'Noor Madrasa'; db.settings.timings=$('#inTimings').value.trim(); db.settings.phone=$('#inPhone').value.trim(); db.settings.email=$('#inEmail').value.trim(); db.settings.whatsapp=$('#inWa').value.trim(); db.settings.address=$('#inAddress').value.trim(); db.settings.principalName=$('#inPrincipal').value.trim(); db.settings.admissionNote=$('#inAdmissionNote').value.trim(); db.settings.about=$('#inAbout').value.trim(); saveDB(db); toast('Saved.'); });
 }
 
+/* ---------- Supabase client (plain PostgREST via fetch) ----------
+   No SDK, no extra dependency — the app talks to Supabase's REST API
+   directly with the anon key. All mapping is explicit below (local
+   camelCase <-> Supabase snake_case), so a field added in the app must
+   be added here and in supabase/schema.sql or it will not sync. */
+async function sbFetch(path, opts){
+  if(!SB) throw new Error('Supabase not configured');
+  const o=opts||{};
+  const res=await fetch(SB.url+'/rest/v1/'+path, {
+    method:o.method||'GET',
+    headers:Object.assign({apikey:SB.key, Authorization:'Bearer '+SB.key, 'Content-Type':'application/json'}, o.headers||{}),
+    body:o.body||undefined
+  });
+  if(!res.ok) throw new Error('Supabase '+res.status+' on '+path);
+  const t=await res.text();
+  return t?JSON.parse(t):null;
+}
+function sbNum(v){ return (v===''||v===undefined||v===null)?null:Number(v); }
+function sbInt(v){ const n=sbNum(v); return (n===null||isNaN(n))?null:Math.trunc(n); }
+function sbCanon(v){ if(v===null||typeof v!=='object') return JSON.stringify(v); if(Array.isArray(v)) return '['+v.map(sbCanon).join(',')+']'; return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+sbCanon(v[k])).join(',')+'}'; }
+const SB_MAP={
+  tutors:{ toRow:t=>({id:t.id, name:t.name, subject:t.subject||null, qualification:t.qualification||null, class_level:t.classLevel||null, phone:t.phone||null, bio:t.bio||null}),
+    fromRow:r=>({id:r.id, name:r.name, subject:r.subject||'', qualification:r.qualification||'', classLevel:r.class_level||'', phone:r.phone||'', bio:r.bio||''}) },
+  students:{ toRow:s=>({id:s.id, name:s.name, age:sbInt(s.age), class_level:s.classLevel||null, parent_name:s.parentName||null, parent_phone:s.parentPhone||null, address:s.address||null, login_pin_hash:s.pinHash||null, parent_pin_hash:s.parentPinHash||null, notes:s.notes||null}),
+    fromRow:r=>({id:r.id, name:r.name, age:(r.age===null||r.age===undefined)?'':r.age, classLevel:r.class_level||'', parentName:r.parent_name||'', parentPhone:r.parent_phone||'', address:r.address||'', pinHash:r.login_pin_hash||'', parentPinHash:r.parent_pin_hash||'', notes:r.notes||''}) },
+  timetable:{ toRow:t=>({id:t.id, day:t.day, time:t.time, subject:t.subject||null, class_level:t.classLevel||null, tutor:t.tutor||null, capacity:sbInt(t.capacity), meeting_link:t.meetingLink||null}),
+    fromRow:r=>({id:r.id, day:r.day, time:r.time, subject:r.subject||'', classLevel:r.class_level||'', tutor:r.tutor||'', capacity:(r.capacity===null||r.capacity===undefined)?0:r.capacity, meetingLink:r.meeting_link||''}) },
+  homework:{ toRow:h=>({id:h.id, student_id:h.studentId, title:h.title, details:h.details||null, due_date:h.dueDate||null, status:h.status||'open', completed_at:h.completedAt||null, completed_by:h.completedBy||null, whatsapp_sent:h.whatsappSent?1:0}),
+    fromRow:r=>({id:r.id, studentId:r.student_id, title:r.title, details:r.details||'', dueDate:r.due_date||'', status:r.status||'open', completedAt:r.completed_at||'', completedBy:r.completed_by||'', whatsappSent:r.whatsapp_sent?1:0}) },
+  fee_reminders:{ toRow:f=>({id:f.id, student_id:f.studentId, amount:sbNum(f.amount), label:f.label||null, due_date:f.dueDate||null, status:f.status||'pending', whatsapp_sent:f.whatsappSent?1:0}),
+    fromRow:r=>({id:r.id, studentId:r.student_id, amount:(r.amount===null||r.amount===undefined)?'':String(r.amount), label:r.label||'', dueDate:r.due_date||'', status:r.status||'pending', whatsappSent:r.whatsapp_sent?1:0}) },
+  progress:{ toRow:p=>({id:p.id, student_id:p.studentId, area:p.area, level:sbInt(p.level), note:p.note||null, date:p.date||null}),
+    fromRow:r=>({id:r.id, studentId:r.student_id, area:r.area, level:r.level||1, note:r.note||'', date:r.date||''}) },
+  testimonials:{ toRow:t=>({id:t.id, reviewer_name:t.reviewerName, reviewer_role:t.reviewerRole||null, rating:sbInt(t.rating), course:t.course||null, source:t.source||null, published:!!t.published, screenshot_url:t.screenshotUrl||null, review_text:t.reviewText}),
+    fromRow:r=>({id:r.id, reviewerName:r.reviewer_name, reviewerRole:r.reviewer_role||'', rating:r.rating||5, course:r.course||'', source:r.source||'', published:r.published?1:0, screenshotUrl:r.screenshot_url||'', reviewText:r.review_text||''}) },
+  enquiries:{ toRow:e=>({id:e.id, name:e.name, parent_name:e.parentName||null, age:sbInt(e.age), phone:e.phone, country:e.country||null, dial_code:e.dialCode||null, course:e.course||null, message:e.message||null, guardian_consent:!!e.guardianConsent, status:e.status||'New'}),
+    fromRow:r=>({id:r.id, name:r.name, parentName:r.parent_name||'', age:(r.age===null||r.age===undefined)?'':r.age, phone:r.phone, country:r.country||'', dialCode:r.dial_code||'', course:r.course||'', message:r.message||'', guardianConsent:r.guardian_consent?1:0, status:r.status||'New', createdAt:r.created_at||''}) },
+  announcements:{ toRow:a=>({id:a.id, text:a.text}),
+    fromRow:r=>({id:r.id, text:r.text||''}) },
+  activity_log:{ toRow:e=>({id:e.id, kind:e.kind||null, detail:e.detail||null, actor:e.actor||null, created_at:e.createdAt||null}),
+    fromRow:r=>({id:r.id, kind:r.kind||'', detail:r.detail||'', actor:r.actor||'', createdAt:r.created_at||''}) }
+};
+/* [table, local db key] — settings + attendance are handled separately. */
+const SB_COLLECTIONS=[['tutors','tutors'],['students','students'],['timetable','timetable'],['homework','homework'],['fee_reminders','fees'],['progress','progress'],['testimonials','testimonials'],['enquiries','enquiries'],['announcements','announcements'],['activity_log','activityLog']];
+function sbLocalIds(){
+  const ids={};
+  SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set(db[k].map(x=>x.id)); });
+  ids.attendance=new Set();
+  Object.entries(db.attendance||{}).forEach(([d,m])=>Object.keys(m).forEach(sid=>ids.attendance.add(sid+'|'+d)));
+  ids.settings=new Set(['settings','attendance_meta']);
+  return ids;
+}
+function sbEmptyDB(){
+  const d=defaultDB();
+  d.tutors=[]; d.students=[]; d.timetable=[]; d.attendance={}; d.attendanceMeta={};
+  d.homework=[]; d.fees=[]; d.progress=[]; d.announcements=[]; d.testimonials=[];
+  d.enquiries=[]; d.activityLog=[];
+  return d;
+}
+async function sbPullRemote(){
+  const [tutors, students, timetable, attRows, homework, fees, progress, testimonials, enquiries, announcements, activity, settingsRows]=await Promise.all([
+    sbFetch('tutors?select=*&limit=1000'), sbFetch('students?select=*&limit=1000'),
+    sbFetch('timetable?select=*&limit=1000'), sbFetch('attendance?select=*&limit=5000'),
+    sbFetch('homework?select=*&limit=1000'), sbFetch('fee_reminders?select=*&limit=1000'),
+    sbFetch('progress?select=*&limit=1000'), sbFetch('testimonials?select=*&limit=1000'),
+    sbFetch('enquiries?select=*&order=created_at.desc&limit=1000'),
+    sbFetch('announcements?select=*&limit=1000'),
+    sbFetch('activity_log?select=*&order=created_at.asc&limit=200'),
+    sbFetch('settings?select=*')
+  ]);
+  const remote=sbEmptyDB();
+  remote.tutors=tutors.map(SB_MAP.tutors.fromRow);
+  remote.students=students.map(SB_MAP.students.fromRow);
+  remote.timetable=timetable.map(SB_MAP.timetable.fromRow);
+  remote.homework=homework.map(SB_MAP.homework.fromRow);
+  remote.fees=fees.map(SB_MAP.fee_reminders.fromRow);
+  remote.progress=progress.map(SB_MAP.progress.fromRow);
+  remote.testimonials=testimonials.map(SB_MAP.testimonials.fromRow);
+  remote.enquiries=enquiries.map(SB_MAP.enquiries.fromRow);
+  remote.announcements=announcements.map(SB_MAP.announcements.fromRow);
+  remote.activityLog=activity.map(SB_MAP.activity_log.fromRow);
+  attRows.forEach(r=>{ (remote.attendance[r.date]=remote.attendance[r.date]||{})[r.student_id]=r.status; });
+  settingsRows.forEach(row=>{
+    try{
+      const val=JSON.parse(row.value);
+      if(row.key==='settings' && val && typeof val==='object') remote.settings=Object.assign(defaultDB().settings, val);
+      if(row.key==='attendance_meta' && val && typeof val==='object') remote.attendanceMeta=val;
+    }catch(e){}
+  });
+  const ids={};
+  SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set(remote[k].map(x=>x.id)); });
+  ids.attendance=new Set(attRows.map(r=>r.student_id+'|'+r.date));
+  ids.settings=new Set(settingsRows.map(r=>r.key));
+  return {remote, ids};
+}
+/* First pull only: keep local-only rows (a device that already has data
+   must not lose it when the cloud already has other data). Remote wins
+   on any id both sides have. Later pulls are remote-wins, so a delete
+   made on one device propagates to the others. */
+function sbMergeFirstPull(remote){
+  SB_COLLECTIONS.forEach(([t,k])=>{
+    const seen=new Set(remote[k].map(x=>x.id));
+    db[k].forEach(x=>{ if(!seen.has(x.id)) remote[k].push(x); });
+  });
+  Object.entries(db.attendance||{}).forEach(([date,map])=>{
+    Object.entries(map).forEach(([sid,st])=>{ (remote.attendance[date]=remote.attendance[date]||{}); if(remote.attendance[date][sid]===undefined) remote.attendance[date][sid]=st; });
+  });
+  Object.entries(db.attendanceMeta||{}).forEach(([d,m])=>{ if(!remote.attendanceMeta[d]) remote.attendanceMeta[d]=m; });
+  return remote;
+}
+async function sbPullAndMerge(){
+  const {remote, ids}=await sbPullRemote();
+  sbRemoteIds=ids;
+  const remoteEmpty=SB_COLLECTIONS.every(([t,k])=>remote[k].length===0) && Object.keys(remote.attendance).length===0 && !ids.settings.size;
+  if(sbFirstPull){
+    sbFirstPull=false;
+    if(remoteEmpty){ await sbPushSafe(); return true; } // cloud empty: seed it from this device
+    db=sbMergeFirstPull(remote);
+  }else{
+    if(sbCanon(remote)===sbCanon(db)) return false;
+    db=remote;
+  }
+  sbApplyingRemote=true; try{ saveDB(db); }finally{ sbApplyingRemote=false; }
+  sbRemoteIds=sbLocalIds();
+  route(); updateSyncBadge();
+  return true;
+}
+async function sbUpsert(table, rows, onConflict){
+  if(!rows.length) return;
+  await sbFetch(table+'?on_conflict='+encodeURIComponent(onConflict), {method:'POST', headers:{Prefer:'resolution=merge-duplicates,return=minimal'}, body:JSON.stringify(rows)});
+}
+async function sbDeleteIds(table, ids){
+  if(!ids.length) return;
+  await sbFetch(table+'?id=in.('+ids.map(encodeURIComponent).join(',')+')', {method:'DELETE', headers:{Prefer:'return=minimal'}});
+}
+async function sbPush(){
+  if(!SB) return;
+  for(const [table, key] of SB_COLLECTIONS){
+    await sbUpsert(table, db[key].map(SB_MAP[table].toRow), 'id');
+    const gone=[...(sbRemoteIds[table]||new Set())].filter(id=>!db[key].some(x=>x.id===id));
+    await sbDeleteIds(table, gone);
+  }
+  const attRows=[];
+  Object.entries(db.attendance||{}).forEach(([date,map])=>Object.entries(map).forEach(([sid,st])=>attRows.push({student_id:sid, date, status:st})));
+  await sbUpsert('attendance', attRows, 'student_id,date');
+  const localAtt=new Set(attRows.map(r=>r.student_id+'|'+r.date));
+  const goneAtt=[...(sbRemoteIds.attendance||new Set())].filter(k=>!localAtt.has(k));
+  for(const k of goneAtt){ const p=k.split('|'); await sbFetch('attendance?student_id=eq.'+encodeURIComponent(p[0])+'&date=eq.'+encodeURIComponent(p[1]), {method:'DELETE', headers:{Prefer:'return=minimal'}}); }
+  await sbUpsert('settings', [{key:'settings', value:JSON.stringify(db.settings)}, {key:'attendance_meta', value:JSON.stringify(db.attendanceMeta||{})}], 'key');
+  sbRemoteIds=sbLocalIds();
+  sbLastError=''; updateSyncBadge();
+}
+async function sbPushSafe(){
+  if(!SB) return;
+  if(sbPushing){ sbPushQueued=true; return; }
+  sbPushing=true;
+  try{ await sbPush(); }
+  catch(e){ sbLastError=String((e&&e.message)||e); updateSyncBadge(); throw e; }
+  finally{ sbPushing=false; if(sbPushQueued){ sbPushQueued=false; scheduleSync(); } }
+}
+async function sbPoll(){
+  if(!SB||!sbReady) return;
+  if(typeof document!=='undefined' && document.hidden) return;
+  const ae=(typeof document!=='undefined')?document.activeElement:null;
+  if(ae && ['INPUT','TEXTAREA','SELECT'].includes(ae.tagName)) return; // never yank a form mid-typing
+  try{ await sbPullAndMerge(); }catch(e){ sbLastError=String((e&&e.message)||e); updateSyncBadge(); }
+}
+async function initSupabase(){
+  try{
+    let cfg=(typeof window!=='undefined' && window.__SUPABASE__)||null;
+    if(!cfg||!cfg.url){
+      if(typeof fetch==='function'){
+        const r=await fetch('/api/config.js');
+        if(r&&r.ok){ const j=await r.json().catch(()=>null); if(j&&j.url) cfg=j; }
+      }
+    }
+    if(!cfg||!cfg.url||!cfg.anonKey){ updateSyncBadge(); return; } // localStorage-only mode
+    SB={url:String(cfg.url).replace(/\/$/,''), key:cfg.anonKey};
+    updateSyncBadge();
+    await sbPullAndMerge();
+    sbReady=true; sbLastError=''; updateSyncBadge();
+    sbPollTimer=setInterval(sbPoll, 60000);
+    if(typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) sbPoll(); });
+    if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('beforeunload', ()=>{ if(sbSyncTimer){ clearTimeout(sbSyncTimer); sbPushSafe().catch(()=>{}); } });
+  }catch(e){ sbLastError=String((e&&e.message)||e); updateSyncBadge(); }
+}
+
 /* ---------- Init ---------- */
 route();
+initSupabase();

@@ -1,25 +1,35 @@
 -- Noor Madrasa — Supabase schema (PostgreSQL)
--- Run this in Supabase Dashboard → SQL Editor when you move off localStorage.
--- Do NOT put the service-role key in frontend code. Use Row Level Security.
+-- Run this in Supabase Dashboard → SQL Editor (once).
+-- Then set SUPABASE_URL + SUPABASE_ANON_KEY in Vercel → Settings →
+-- Environment Variables, and redeploy. The site reads them at run time
+-- from the /api/config.js serverless function — they are NEVER in git.
+--
+-- IDs are TEXT, not UUID: the app's local ids are strings such as
+-- 'seed-ashik' and uid() values (base-36). New rows created by SQL get
+-- a UUID string as their id via the default below.
+-- Do NOT put the service-role key in frontend code. See the RLS note
+-- at the bottom of this file before you decide this is "secure".
 
 create extension if not exists pgcrypto;
 
 create table if not exists tutors (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   name text not null,
   subject text,
   qualification text,
   class_level text,
+  phone text,
   bio text,
   created_at timestamptz default now()
 );
 create table if not exists students (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   name text not null,
   age int,
   class_level text,
   parent_name text,
   parent_phone text,
+  address text,
   login_pin_hash text,        -- SHA-256 hash only, never a plain PIN
   parent_pin_hash text,       -- SHA-256 hash only
   notes text,
@@ -29,9 +39,9 @@ create index if not exists idx_students_class on students (class_level);
 create index if not exists idx_students_parent_phone on students (parent_phone);
 
 create table if not exists timetable (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   day text not null,
-  time_text text not null,
+  time text not null,
   subject text,
   class_level text,
   tutor text,
@@ -42,42 +52,43 @@ create table if not exists timetable (
 create index if not exists idx_timetable_day on timetable (day);
 
 create table if not exists attendance (
-  id uuid primary key default gen_random_uuid(),
-  student_id uuid references students(id) on delete cascade,
+  student_id text references students(id) on delete cascade,
   date date not null,
   status text check (status in ('present','late','absent')),
-  unique (student_id, date)
+  primary key (student_id, date)
 );
 create index if not exists idx_attendance_date on attendance (date);
 create index if not exists idx_attendance_student on attendance (student_id);
 
 create table if not exists homework (
-  id uuid primary key default gen_random_uuid(),
-  student_id uuid references students(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  student_id text references students(id) on delete cascade,
   title text not null,
   details text,
   due_date date,
   status text default 'open' check (status in ('open','done')),
   completed_at timestamptz,
   completed_by text,
+  whatsapp_sent int default 0,
   created_at timestamptz default now()
 );
 create index if not exists idx_homework_student on homework (student_id);
 
 create table if not exists fee_reminders (
-  id uuid primary key default gen_random_uuid(),
-  student_id uuid references students(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  student_id text references students(id) on delete cascade,
   amount numeric,
   label text,
   due_date date,
   status text default 'pending' check (status in ('pending','paid')),
+  whatsapp_sent int default 0,
   created_at timestamptz default now()
 );
 create index if not exists idx_fees_student on fee_reminders (student_id);
 
 create table if not exists progress (
-  id uuid primary key default gen_random_uuid(),
-  student_id uuid references students(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  student_id text references students(id) on delete cascade,
   area text not null,          -- Tajweed / Hifz / Quran Reading / Arabic / Akhlaq & Duas
   level int check (level between 1 and 5),
   note text,
@@ -87,22 +98,26 @@ create table if not exists progress (
 create index if not exists idx_progress_student on progress (student_id);
 
 create table if not exists testimonials (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   reviewer_name text not null,
   reviewer_role text,
   rating int check (rating between 1 and 5),
   course text,
   source text,
   published boolean default true,
+  screenshot_url text,
   review_text text not null,
   created_at timestamptz default now()
 );
 
 create table if not exists enquiries (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   name text not null,
+  parent_name text,
   age int,
   phone text not null,
+  country text,
+  dial_code text,
   course text,
   message text,
   guardian_consent boolean not null default false,
@@ -111,8 +126,106 @@ create table if not exists enquiries (
 );
 create index if not exists idx_enquiries_phone on enquiries (phone);
 
--- RLS: enable it, then add policies per role in Supabase.
--- Example pattern (adapt to your auth setup — do not copy blindly):
--- alter table students enable row level security;
--- Students should read only their own row; tutors only their class;
--- admins manage all. Service-role access stays server-side only.
+create table if not exists announcements (
+  id text primary key default gen_random_uuid()::text,
+  text text not null,
+  created_at timestamptz default now()
+);
+
+create table if not exists activity_log (
+  id text primary key default gen_random_uuid()::text,
+  kind text,
+  detail text,
+  actor text,
+  created_at timestamptz default now()
+);
+create index if not exists idx_activity_created on activity_log (created_at);
+
+-- App settings + attendance notes live here as JSON values.
+-- key 'settings'        -> the madrasa settings object (name, timings,
+--                          phone, email, whatsapp, address, ...)
+-- key 'attendance_meta' -> { "2026-12-05": {markedBy, at, note}, ... }
+create table if not exists settings (
+  key text primary key,
+  value text not null
+);
+
+-- ------------------------------------------------------------------
+-- Row Level Security — READ THIS HONESTLY
+-- ------------------------------------------------------------------
+-- RLS is ENABLED on every table below, with policies that let the
+-- anonymous (public) key do what the site needs: anyone may read the
+-- public content, anyone may submit an enquiry, and the portal (which
+-- has no Supabase Auth login — it uses the site's own PIN logins)
+-- reads/writes the management tables through the same anonymous key.
+--
+-- That means: ANYONE who can read the anon key out of the site's
+-- JavaScript can also read and write every row through the Supabase
+-- API directly. The anon key is publishable by design, and these
+-- policies do NOT make the data admin-only. In particular:
+--   * student / parent PIN hashes live in the students table. They are
+--     SHA-256 of a 4–6 digit PIN, so a determined person with the hash
+--     can brute-force the PIN offline. Keep PINs 6 digits, and treat
+--     this as a known weakness until server-side login exists.
+--   * the admin PIN is deliberately NOT stored in Supabase at all — it
+--     stays per-device in the admin's own browser (localStorage key
+--     noor_admin_hash), exactly as before.
+-- Real admin-only protection needs Supabase Auth (admin signs in with
+-- email) + policies that check auth.uid(), plus a server function for
+-- PIN verification. That is a future upgrade, not this one. Do NOT
+-- tell parents or the admin that the data is "fully secure" — it is
+-- shared and synced, and obscurity of the URL is not protection.
+
+alter table tutors enable row level security;
+alter table students enable row level security;
+alter table timetable enable row level security;
+alter table attendance enable row level security;
+alter table homework enable row level security;
+alter table fee_reminders enable row level security;
+alter table progress enable row level security;
+alter table testimonials enable row level security;
+alter table enquiries enable row level security;
+alter table announcements enable row level security;
+alter table activity_log enable row level security;
+alter table settings enable row level security;
+
+-- Public content: anyone may read. Management tables: the portal works
+-- through the anon key, so anon may read/write them too (see warning).
+do $$ begin
+  if not exists (select 1 from pg_policies where tablename='tutors' and policyname='anon all') then
+    create policy "anon all" on tutors for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='students' and policyname='anon all') then
+    create policy "anon all" on students for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='timetable' and policyname='anon all') then
+    create policy "anon all" on timetable for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='attendance' and policyname='anon all') then
+    create policy "anon all" on attendance for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='homework' and policyname='anon all') then
+    create policy "anon all" on homework for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='fee_reminders' and policyname='anon all') then
+    create policy "anon all" on fee_reminders for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='progress' and policyname='anon all') then
+    create policy "anon all" on progress for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='testimonials' and policyname='anon all') then
+    create policy "anon all" on testimonials for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='enquiries' and policyname='anon all') then
+    create policy "anon all" on enquiries for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='announcements' and policyname='anon all') then
+    create policy "anon all" on announcements for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='activity_log' and policyname='anon all') then
+    create policy "anon all" on activity_log for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='settings' and policyname='anon all') then
+    create policy "anon all" on settings for all to anon using (true) with check (true);
+  end if;
+end $$;
