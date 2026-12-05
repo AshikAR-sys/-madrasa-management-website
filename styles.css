@@ -63,7 +63,12 @@ button:disabled{opacity:.55;cursor:not-allowed}
    on desktop it sits at the right end of the same top row, after the nav
    links; on phones it stays in that first row next to the Theme button,
    so it is always visible without swiping. */
-.header-login{display:inline-flex;align-items:center;flex:0 0 auto;padding:8px 14px;border-radius:999px;background:var(--peach);color:#1F2A26;font-weight:700;text-decoration:none;white-space:nowrap}
+/* NOTE: selector is `a.header-login`, not `.header-login` — the global
+   `[data-theme="dark"] a{color:#7ED3C3}` rule (specificity 0,1,1) beats a
+   plain class (0,1,0) and turned the pill text light teal on peach,
+   nearly unreadable. The element selector raises this to 0,1,1 and,
+   coming later in the file, wins. */
+a.header-login{display:inline-flex;align-items:center;flex:0 0 auto;padding:8px 14px;border-radius:999px;background:var(--peach);color:#1F2A26;font-weight:700;text-decoration:none;white-space:nowrap}
 .header-login.active{box-shadow:0 0 0 2px #fff inset}
 .theme-btn{margin-left:6px}
 .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 32px}
@@ -263,8 +268,20 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
 .class-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden}
 .class-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--terra))}
 @media(max-width:760px){
-  .portal-layout{grid-template-columns:1fr}
-  .portal-sidebar{position:static;padding:10px}
+  /* BUG (found by rendered test at 360–414px): the single-column track was
+     plain `1fr` = minmax(auto,1fr), so the track could not shrink below the
+     sidebar's min-content width. The sidebar's min-content is the full
+     width of the horizontal nav row (~1250px for the 11 admin tabs), so
+     the whole portal was laid out ~1250px wide and clipped by
+     overflow-x:clip — e.g. the "+ Add student" button sat at x≈377–524,
+     completely off-screen on a 390px phone. minmax(0,1fr) + min-width:0
+     on both grid children forces the portal to the viewport width; the
+     nav row keeps scrolling internally as intended. */
+  .portal-layout{grid-template-columns:minmax(0,1fr)}
+  .portal-sidebar{position:static;padding:10px;min-width:0}
+  .portal-nav{min-width:0}
+  .portal-user{min-width:0}
+  .portal-main{min-width:0}
   .portal-user{flex-direction:row;align-items:center;gap:8px;padding:2px 4px 10px}
   .portal-nav{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .portal-nav::-webkit-scrollbar{display:none}
