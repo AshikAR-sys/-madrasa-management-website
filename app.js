@@ -32,6 +32,33 @@ function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(
 function todayISO(){ return new Date().toISOString().slice(0,10); }
 function normPhone(p){ return String(p||'').replace(/[^0-9]/g,'').replace(/^91(?=\d{10}$)/,''); }
 function waLink(phone, msg){ const n=normPhone(phone); const num=n.length===10?'91'+n:n; return 'https://wa.me/'+num+'?text='+encodeURIComponent(msg); }
+/* Admissions are open worldwide, not only in India. The admission form
+   lets the parent pick a country; the phone field shows that country's
+   dial code (e.g. +91, +971) next to the number, and the enquiry is
+   stored with the country name, the dial code and the full international
+   number (e.g. country "United Arab Emirates", phone "+971501234567").
+   India (+91) is the default so existing behaviour does not change. */
+const COUNTRIES=[
+  ['India','91'],['Afghanistan','93'],['Australia','61'],['Austria','43'],['Bahrain','973'],['Bangladesh','880'],['Belgium','32'],['Brazil','55'],['Brunei','673'],['Cambodia','855'],['Canada','1'],['China','86'],['Denmark','45'],['Egypt','20'],['Fiji','679'],['Finland','358'],['France','33'],['Germany','49'],['Ghana','233'],['Hong Kong','852'],['Indonesia','62'],['Iran','98'],['Iraq','964'],['Ireland','353'],['Italy','39'],['Japan','81'],['Jordan','962'],['Kenya','254'],['Kuwait','965'],['Lebanon','961'],['Malaysia','60'],['Maldives','960'],['Mauritius','230'],['Myanmar','95'],['Nepal','977'],['Netherlands','31'],['New Zealand','64'],['Nigeria','234'],['Norway','47'],['Oman','968'],['Pakistan','92'],['Philippines','63'],['Portugal','351'],['Qatar','974'],['Saudi Arabia','966'],['Seychelles','248'],['Singapore','65'],['South Africa','27'],['South Korea','82'],['Spain','34'],['Sri Lanka','94'],['Sweden','46'],['Switzerland','41'],['Taiwan','886'],['Tanzania','255'],['Thailand','66'],['Turkey','90'],['Uganda','256'],['United Arab Emirates','971'],['United Kingdom','44'],['United States','1'],['Vietnam','84'],['Yemen','967']
+];
+function countryDial(name){ const c=COUNTRIES.find(x=>x[0]===name); return c?c[1]:'91'; }
+/* Strip a leading 0 (trunk) and a leading dial code the user may have typed
+   along with the number, so "+91 98765 43210" and "9876543210" both become
+   the local digits for code 91. */
+function stripDial(local, code){ let d=String(local||'').replace(/[^0-9]/g,'').replace(/^0+/,''); if(code && d.startsWith(code) && d.length>code.length) d=d.slice(code.length); return d; }
+/* Full international number for an enquiry, e.g. "+971501234567".
+   Legacy records stored without a country/code are treated as Indian
+   10-digit numbers, as before. */
+function enquiryPhone(e){
+  if(!e) return '';
+  const p=String(e.phone||'').trim();
+  if(p.startsWith('+')) return p;
+  if(e.dialCode){ const d=stripDial(p, e.dialCode); return d?'+'+e.dialCode+d:''; }
+  if(e.country){ const code=countryDial(e.country); const d=stripDial(p, code); return d?'+'+code+d:''; }
+  const digits=p.replace(/[^0-9]/g,'');
+  if(digits.length===10) return '+91'+digits;
+  return digits?'+'+digits:'';
+}
 function defaultDB(){
   return {
     settings:{ madrasaName:'Noor Madrasa', tagline:'Ilm • Iman • Amal', timings:'Mon–Sat • 4:30 PM – 7:30 PM', phone:'', email:'', whatsapp:'', address:'', principalName:'', admissionNote:'', instagramBio:'', instagramClasses:'', about:'A caring place for Qur\'an, Arabic and Islamic learning for children. We focus on strong basics, good akhlaq, and love for the Deen.' },
@@ -59,7 +86,7 @@ function defaultDB(){
     ],
     enquiries:[
       // Real record from the Muse artifact (verified 2026-12-05).
-      {id:'seed-enq-1', name:'rasool', parentName:'ashik', age:'', phone:'9080117538', course:'Arabic', message:'nil', status:'Contacted', guardianConsent:0, createdAt:''}
+      {id:'seed-enq-1', name:'rasool', parentName:'ashik', age:'', phone:'9080117538', country:'India', dialCode:'91', course:'Arabic', message:'nil', status:'Contacted', guardianConsent:0, createdAt:''}
     ],
     // Real activity log from the Muse artifact (verified 2026-12-05).
     activityLog:[
@@ -260,7 +287,8 @@ function renderAdmission(){
       <div><label for="eAge">Age</label><input id="eAge" type="number" min="4" max="80" required></div>
     </div>
     <label for="eParent">Parent / guardian name</label><input id="eParent" required maxlength="120" placeholder="Parent or guardian full name">
-    <label for="ePhone">Parent / guardian phone (WhatsApp)</label><input id="ePhone" required inputmode="tel" placeholder="e.g. 95145 09121">
+    <label for="eCountry">Country</label><select id="eCountry">${COUNTRIES.map(([n,c])=>`<option value="${esc(n)}" ${n==='India'?'selected':''}>${esc(n)} (+${c})</option>`).join('')}</select>
+    <label for="ePhone">Parent / guardian phone (WhatsApp)</label><div class="phone-row"><span class="phone-code" id="eCode">+91</span><input id="ePhone" required inputmode="tel" placeholder="e.g. 95145 09121"></div>
     <label for="eCourse">Course interested in</label><select id="eCourse"><option>Tajweed with Tilawah Correction</option><option>Quran Reading</option><option>Hifz / Memorization</option><option>Arabic</option><option>Noorani Qaida</option></select>
     <label for="eMsg">Message (optional)</label><textarea id="eMsg" rows="3" maxlength="500"></textarea>
     <div class="checkbox-row"><input type="checkbox" id="eConsent" required><label for="eConsent" style="margin:0;font-weight:400">I am the parent/guardian (or the adult student) and I consent to the madrasa storing this enquiry and contacting us about admission. We collect only the details needed for admission.</label></div>
@@ -272,17 +300,20 @@ function renderAdmission(){
   <p><strong>📞 We call you back</strong> — The madrasa contacts you, answers your questions and fixes a time for a friendly level assessment for your child.</p>
   <p><strong>🎓 Start learning</strong> — Your child is placed in the right level and batch — and gets their own student login to track attendance and classes.</p>
   <p class="muted small">${esc(VERIFIED.classNote)}</p></div>`;
+  $('#eCountry').addEventListener('change', ()=>{ $('#eCode').textContent='+'+countryDial($('#eCountry').value); });
   $('#enqForm').addEventListener('submit', ev=>{
     ev.preventDefault();
-    const name=$('#eName').value.trim(), phone=$('#ePhone').value.trim(), age=Number($('#eAge').value);
+    const name=$('#eName').value.trim(), age=Number($('#eAge').value);
     const parentName=$('#eParent').value.trim();
     if(!parentName){ $('#eErr').textContent='Please enter the parent / guardian name.'; return; }
     if(!$('#eConsent').checked){ $('#eErr').textContent='Parent/guardian consent is required.'; return; }
-    const np=normPhone(phone);
-    if(np.length<10){ $('#eErr').textContent='Please enter a valid phone number.'; return; }
-    if(db.enquiries.some(e=>normPhone(e.phone)===np && e.status!=='Closed')){ $('#eErr').textContent='An open enquiry already exists for this phone number. The admin will contact you.'; return; }
-    db.enquiries.push({id:uid(), name, parentName, age, phone, course:$('#eCourse').value, message:$('#eMsg').value.trim(), status:'New', guardianConsent:1, createdAt:new Date().toISOString()});
-    saveDB(db); logActivity('enquiry', 'New enquiry: '+name+' ('+($('#eCourse').value)+')'); toast('Enquiry submitted — the admin will contact you.'); location.hash='#/home';
+    const country=$('#eCountry').value, code=countryDial(country);
+    const local=stripDial($('#ePhone').value, code);
+    if(local.length<7){ $('#eErr').textContent='Please enter a valid phone number.'; return; }
+    const fullDigits=code+local, fullPhone='+'+fullDigits;
+    if(db.enquiries.some(e=>enquiryPhone(e).replace(/[^0-9]/g,'')===fullDigits && e.status!=='Closed')){ $('#eErr').textContent='An open enquiry already exists for this phone number. The admin will contact you.'; return; }
+    db.enquiries.push({id:uid(), name, parentName, age, phone:fullPhone, country, dialCode:code, course:$('#eCourse').value, message:$('#eMsg').value.trim(), status:'New', guardianConsent:1, createdAt:new Date().toISOString()});
+    saveDB(db); logActivity('enquiry', 'New enquiry: '+name+' ('+country+' '+fullPhone+', '+($('#eCourse').value)+')'); toast('Enquiry submitted — the admin will contact you.'); location.hash='#/home';
   });
 }
 function renderInstagram(){
@@ -460,8 +491,8 @@ function exportAttendanceCSV(s, onlyDate){
   downloadCSV(onlyDate?('attendance-'+onlyDate+'.csv'):'attendance.csv', ['Date','Student','Status'], rows);
 }
 function exportEnquiriesCSV(){
-  downloadCSV('enquiries.csv', ['Name','Age','Phone','Course','Status','Message','Created'],
-    db.enquiries.map(e=>[e.name, e.age||'', e.phone, e.course||'', e.status, e.message||'', e.createdAt||'']));
+  downloadCSV('enquiries.csv', ['Name','Age','Country','Phone','Course','Status','Message','Created'],
+    db.enquiries.map(e=>[e.name, e.age||'', e.country||'India', enquiryPhone(e), e.course||'', e.status, e.message||'', e.createdAt||'']));
 }
 /* Attendance Trend — % attended over the last 7 MARKED days (days on which
    attendance was actually recorded), colour-coded: green ≥90%, amber ≥75%,
@@ -880,15 +911,15 @@ function renderReviewsTab(s, el){
 function renderEnquiriesTab(s, el){
   if(s.role!=='admin'){ el.innerHTML='<div class="card">Enquiries are visible to the admin only.</div>'; return; }
   const adminEmail=db.settings.email||'';
-  const mailto=adminEmail?('mailto:'+encodeURIComponent(adminEmail)+'?subject='+encodeURIComponent('Noor Madrasa — enquiry list')+'&body='+encodeURIComponent(db.enquiries.map(e=>`${e.name} (Age ${e.age||'—'}) — ${e.phone} — ${e.course||''} — ${e.status}`).join('\n'))):'';
+  const mailto=adminEmail?('mailto:'+encodeURIComponent(adminEmail)+'?subject='+encodeURIComponent('Noor Madrasa — enquiry list')+'&body='+encodeURIComponent(db.enquiries.map(e=>`${e.name} (Age ${e.age||'—'}) — ${e.country||'India'} ${enquiryPhone(e)} — ${e.course||''} — ${e.status}`).join('\n'))):'';
   el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Enquiries (${db.enquiries.length})</h2><button type="button" class="secondary" id="expEnquiriesTab">Export Enquiries CSV</button>
   ${adminEmail?`<a href="${mailto}"><button type="button" class="secondary">✉️ Email List to Admin</button></a>`:`<span class="small muted">Add the admin email in Madrasa Info to email the enquiry list.</span>`}</div>
   <div style="height:10px"></div>${db.enquiries.map(e=>`
-    <div class="card" style="margin-bottom:10px"><strong>${esc(e.name)}</strong> · Age ${esc(e.age||'—')} · ${esc(e.phone)} · ${esc(e.course||'')} · <span class="pill">${esc(e.status)}</span>
+    <div class="card" style="margin-bottom:10px"><strong>${esc(e.name)}</strong> · Age ${esc(e.age||'—')} · ${esc(e.country||'India')} · ${esc(enquiryPhone(e))} · ${esc(e.course||'')} · <span class="pill">${esc(e.status)}</span>
     <p class="small muted">Parent: ${esc(e.parentName||'—')} · ${esc(e.message||'')} · ${esc(e.createdAt||'')}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <a href="${waLink(e.phone, 'Assalamu Alaikum, this is Noor Madrasa. Thank you for your enquiry for '+e.name+' ('+(e.course||'')+'). We will confirm the batch and timings shortly.')}"><button type="button" class="terra">💬 WhatsApp</button></a>
-      <a href="tel:${esc(e.phone.replace(/[^0-9+]/g,''))}"><button type="button" class="secondary">📞 Call</button></a>
+      <a href="${waLink(enquiryPhone(e), 'Assalamu Alaikum, this is Noor Madrasa. Thank you for your enquiry for '+e.name+' ('+(e.course||'')+'). We will confirm the batch and timings shortly.')}"><button type="button" class="terra">💬 WhatsApp</button></a>
+      <a href="tel:${esc(enquiryPhone(e))}"><button type="button" class="secondary">📞 Call</button></a>
       <select data-status="${e.id}" style="width:auto">${['New','Contacted','Joined','Closed'].map(x=>`<option ${e.status===x?'selected':''}>${x}</option>`).join('')}</select>
       <button type="button" class="danger" data-edel="${e.id}">Delete</button>
     </div></div>`).join('')||'<div class="card">No enquiries yet.</div>'}`;

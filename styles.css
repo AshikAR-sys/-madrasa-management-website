@@ -98,6 +98,12 @@ th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--card-border)
 .tabs button{background:var(--card);color:var(--ink);border:1px solid var(--card-border)}
 .tabs button.active{background:var(--teal);color:#fff;border-color:var(--teal)}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* Admission phone field: the chosen country's dial code (+91, +971, …)
+   sits in a fixed pill next to the number input, and updates when the
+   Country dropdown changes. */
+.phone-row{display:flex;gap:8px;align-items:stretch}
+.phone-row .phone-code{display:grid;place-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--card-border);background:var(--card);color:var(--ink);font-weight:700;white-space:nowrap}
+.phone-row input{flex:1;min-width:0}
 label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
 .checkbox-row{display:flex;gap:10px;align-items:flex-start;margin:12px 0}
 .checkbox-row input{width:auto;margin-top:4px}
