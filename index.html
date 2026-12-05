@@ -15,8 +15,9 @@
 </head>
 <body>
 <header class="topbar">
+  <button class="hamburger" id="hamburgerBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="hamburgerMenu"><span></span><span></span><span></span></button>
+  <nav class="ham-menu hidden" id="hamburgerMenu" aria-label="Site menu"></nav>
   <a class="brand" href="#/home"><img class="logo" src="public/favicon.png" alt="Noor Madrasa logo" width="40" height="40"><span class="brand-text"><span class="brand-bismillah" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span><span class="brand-name">Noor Madrasa</span></span></a>
-  <nav class="nav" id="topNav" aria-label="Public pages"></nav>
   <!-- Portal Login lives here in the header's first row (not inside the
        scrolling nav) so it is ALWAYS visible on phones, no swiping needed. -->
   <a href="#/login" class="login-pill header-login" id="headerLogin">Portal Login →</a>

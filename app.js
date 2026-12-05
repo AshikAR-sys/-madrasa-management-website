@@ -187,20 +187,23 @@ function studentById(id){ return db.students.find(s=>s.id===id); }
 function tutorByName(n){ return db.tutors.find(t=>t.name.toLowerCase()===String(n||'').trim().toLowerCase()); }
 
 /* ---------- Routing ---------- */
-/* Top nav carries the public pages, on every screen size (the old bottom
-   mobile bar is gone): Home, Reviews, Admission, Instagram, Tutors, About.
-   Portal Login is NOT in the scrolling nav — it is a separate peach pill
-   in the header's first row (see index.html #headerLogin) so it is always
-   visible on phones without swiping. On desktop it sits at the right end
-   of the same top row, exactly as before. */
+/* The public pages live in a HAMBURGER menu, not a top nav row: the button
+   sits at the LEFT of the header, the panel drops down vertically under
+   it (Home, Courses, Ramadan, Reviews, Admission, Instagram, Tutors,
+   About). This replaced the old horizontal nav row, which wrapped "About"
+   onto a second line at 1280px. Portal Login is NOT in the menu — it is
+   a separate peach pill in the header's first row, top right
+   (see index.html #headerLogin), always visible on phones and desktop. */
 const TOP_NAV_PAGES=[['home','Home'],['courses','Courses'],['ramadan','Ramadan'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
 function renderNav(){
+  setMenu(false); /* navigating always closes the menu */
   const cur=(location.hash||'#/home').replace('#/','').split('/')[0];
   const topHtml=TOP_NAV_PAGES.map(([k,label])=>{
     const cls=[cur===k?'active':''].filter(Boolean).join(' ');
     return `<a href="#/${k}" class="${cls}">${label}</a>`;
   }).join('');
-  $('#topNav').innerHTML=topHtml;
+  const m=$('#hamburgerMenu');
+  if(m) m.innerHTML=topHtml;
   const hl=document.getElementById('headerLogin');
   if(hl) hl.classList.toggle('active', cur==='login');
   // Footer live counts (as in the Muse artifact: "1 students • 0 tutors").
@@ -215,6 +218,26 @@ function renderNav(){
     if(db.settings.address) parts.push(db.settings.address);
     fct.textContent=parts.length? parts.join(' · ') : 'Contact: Instagram @_nilofar.mustaq_';
   }
+}
+/* Hamburger menu state (header, left). Portal Login stays OUT of the menu
+   — it is the separate pill at the top right (index.html #headerLogin). */
+function setMenu(open){
+  const btn=document.getElementById('hamburgerBtn'), menu=document.getElementById('hamburgerMenu');
+  if(!btn||!menu) return;
+  menu.classList.toggle('hidden', !open);
+  btn.classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', open?'true':'false');
+  btn.setAttribute('aria-label', open?'Close menu':'Open menu');
+}
+function initMenu(){
+  const btn=document.getElementById('hamburgerBtn');
+  if(!btn||btn.dataset.init) return;
+  btn.dataset.init='1';
+  btn.addEventListener('click', e=>{ e.stopPropagation(); setMenu(btn.getAttribute('aria-expanded')!=='true'); });
+  document.addEventListener('click', e=>{
+    if(btn.getAttribute('aria-expanded')==='true' && !e.target.closest('#hamburgerMenu') && !e.target.closest('#hamburgerBtn')) setMenu(false);
+  });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape') setMenu(false); });
 }
 function route(){
   renderNav();
@@ -1859,6 +1882,7 @@ function initBackgroundFx(){
 }
 
 /* ---------- Init ---------- */
+initMenu();
 route();
 initCursorFx();
 initBackgroundFx();
