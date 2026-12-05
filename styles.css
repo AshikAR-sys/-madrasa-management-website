@@ -253,6 +253,11 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
 .portal-nav button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:1px solid transparent;border-radius:12px;padding:9px 12px;font-weight:600}
 .portal-nav button:hover{background:var(--card)}
 .portal-nav button.active{background:var(--teal);color:#fff}
+/* New-enquiry notification badge on the Enquiries sidebar button:
+   small terracotta-red pill in the site's glass look; on the active
+   (teal) button it flips to white with dark red text so it stays readable. */
+.nav-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#D95B3F;color:#fff;font-size:12px;font-weight:800;line-height:1;margin-left:6px;vertical-align:middle}
+.portal-nav button.active .nav-badge{background:#fff;color:#B3261E}
 .portal-logout{width:100%;margin-top:12px}
 .portal-main{min-width:0}
 /* Attendance Trend — plain CSS bars from real attendance data */

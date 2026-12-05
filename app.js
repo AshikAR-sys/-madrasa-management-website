@@ -105,6 +105,12 @@ function defaultDB(){
     // Supabase settings row with key 'admin_pin_hash' when Supabase is
     // live; per-device localStorage (noor_admin_hash) otherwise.
     adminPinHash:'',
+    // New-enquiry notifications (admin only): ISO timestamp of the last
+    // time the admin opened the Enquiries tab. An enquiry counts as
+    // "new" while its created_at is after this timestamp. Shared via the
+    // Supabase settings row with key 'enquiries_seen_at' so it syncs
+    // across the admin's devices; localStorage holds it when Supabase
+    // is not configured. Empty = the list has never been seen.
     tutors:[], students:[
       // Real record from the Muse artifact (verified 2026-12-05). The student
       // PIN hash is never returned by the artifact, so pinHash is empty here:
@@ -145,6 +151,7 @@ let db = loadDB();
 // Older saved data may lack newer collections — fill them in, keep the rest.
 if(!Array.isArray(db.activityLog)) db.activityLog=[];
 if(typeof db.adminPinHash!=='string') db.adminPinHash='';
+if(typeof db.enquiriesSeenAt!=='string') db.enquiriesSeenAt='';
 if(!Array.isArray(db.attendanceMeta)) db.attendanceMeta={};
 if(!db.settings) db.settings=defaultDB().settings;
 for(const k of ['address','principalName','admissionNote','instagramBio','instagramClasses']) if(db.settings[k]===undefined) db.settings[k]='';
@@ -545,6 +552,40 @@ function renderLogin(){
    top nav stays exactly as it is; the sidebar is only inside the
    logged-in portal. On phones the sidebar becomes a horizontal scroll
    row at the top of the portal content (never a bottom bar). */
+/* ---------- New-enquiry notifications (admin only) ----------
+   An enquiry counts as "new" until the admin has opened the Enquiries
+   tab. The seen state is a single ISO timestamp (db.enquiriesSeenAt):
+   an enquiry is new while its created_at is after it. Enquiries
+   without a created_at (only the legacy seed record) count as new
+   until the admin has opened the list once. The timestamp syncs via
+   the shared Supabase settings row (key enquiries_seen_at) so the
+   badge clears on all of the admin's devices at once; without
+   Supabase it lives in localStorage on this device only. */
+function newEnquiries(){
+  const seen=db.enquiriesSeenAt||'';
+  return (db.enquiries||[]).filter(e=>{
+    const c=e.createdAt||'';
+    if(!c) return !seen;
+    return !seen || c>seen;
+  });
+}
+/* Mark every enquiry currently in the list as seen. The timestamp is
+   the later of "now" and the newest enquiry's created_at, so an
+   enquiry created a moment ago (or on a device whose clock runs ahead)
+   is not left "new" after the admin has just looked at the list.
+   sbPendingPush is set so a poll that lands before the debounced push
+   merges this change in instead of wiping it with remote-wins. */
+function markEnquiriesSeen(){
+  const list=db.enquiries||[];
+  if(!list.length) return false;
+  let seen=new Date().toISOString();
+  list.forEach(e=>{ const c=e.createdAt||''; if(c && c>seen) seen=c; });
+  if(db.enquiriesSeenAt && db.enquiriesSeenAt>=seen) return false;
+  db.enquiriesSeenAt=seen;
+  sbPendingPush=true;
+  saveDB(db);
+  return true;
+}
 function renderPortal(s){
   if(!s){ location.hash='#/login'; return; }
   const tabs = s.role==='admin'
@@ -556,6 +597,10 @@ function renderPortal(s){
     : [['dashboard','Parent Portal']];
   const cur=(location.hash.split('/')[2]||'dashboard');
   const tab = tabs.some(([k])=>k===cur) ? cur : 'dashboard';
+  // Opening the Enquiries tab marks everything in it as seen — do it
+  // before the sidebar is built so the badge clears in this render.
+  if(s.role==='admin' && tab==='enquiries') markEnquiriesSeen();
+  const newEnqCount = s.role==='admin' ? newEnquiries().length : 0;
   $('#app').innerHTML=`
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <h1 style="margin:0">Assalamu Alaikum, ${esc(s.name)}</h1>
@@ -565,7 +610,10 @@ function renderPortal(s){
     <div class="portal-layout">
       <aside class="portal-sidebar" aria-label="Portal sections">
         <div class="portal-user"><strong>${esc(s.name)}</strong><span class="pill">${esc(s.role.toUpperCase())}</span></div>
-        <nav class="portal-nav">${tabs.map(([k,l])=>`<button type="button" data-tab="${k}" class="${tab===k?'active':''}">${l}</button>`).join('')}</nav>
+        <nav class="portal-nav">${tabs.map(([k,l])=>{
+          const badge=(k==='enquiries' && newEnqCount>0)?`<span class="nav-badge" aria-label="${newEnqCount} new ${newEnqCount===1?'enquiry':'enquiries'}">${newEnqCount}</span>`:'';
+          return `<button type="button" data-tab="${k}" class="${tab===k?'active':''}">${l}${badge}</button>`;
+        }).join('')}</nav>
         <button type="button" class="secondary portal-logout" id="logoutBtn">Log out</button>
       </aside>
       <div class="portal-main" id="portalBody"></div>
@@ -677,7 +725,13 @@ function renderDashboard(s, el){
   const pendingFeesTotal=pendingFeeList.reduce((sum,f)=>sum+(Number(f.amount)||0),0);
   const today=todayISO(); const att=db.attendance[today]||{};
   const present=Object.values(att).filter(v=>v==='present').length;
-  const newEnq=db.enquiries.filter(e=>e.status==='New').length;
+  // "New" here means unseen by the admin (newEnquiries), not just
+  // status New — it is the same count as the Enquiries sidebar badge.
+  // Tutors never see enquiry counts. The strip below lists the newest
+  // unseen enquiries only, so an already-seen one is not shown as new.
+  const newEnqList = s.role==='admin' ? newEnquiries() : [];
+  const newEnq = newEnqList.length;
+  const newestEnq = [...newEnqList].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,3);
   if(s.role==='student'){
     const st=studentById(s.studentId); if(!st){ el.innerHTML='<div class="card">Student not found.</div>'; return; }
     const myHw=db.homework.filter(h=>h.studentId===st.id);
@@ -711,18 +765,24 @@ function renderDashboard(s, el){
     return rate<0.75? {name:st.name, rate:Math.round(rate*100), marked:marked.length} : null;
   }).filter(Boolean);
   const latestProgress=[...db.progress].filter(p=>students.some(x=>x.id===p.studentId)).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
-  el.innerHTML=`${s.role==='admin' && newEnq>0?`<div class="card banner">🆕 ${newEnq} new enquir${newEnq===1?'y':'ies'} — review them in the Enquiries tab.</div><div style="height:14px"></div>`:''}
+  el.innerHTML=`${s.role==='admin'?`
+    <div class="card ${newEnq>0?'banner':''}">
+      ${newEnq>0
+        ? `<strong>🔔 ${newEnq} new ${newEnq===1?'enquiry':'enquiries'}</strong><br><span class="small">${newestEnq.map(e=>esc(e.name)+' · '+esc(enquiryPhone(e))).join('<br>')}</span><div style="height:10px"></div><a href="#/portal/enquiries"><button type="button">View enquiries →</button></a>`
+        : `<span class="muted">No new enquiries.</span>`}
+    </div>
+    <div style="height:14px"></div>`:''}
     <div class="grid cols4">
     <div class="card"><div class="stat-num">${db.students.length}</div><div class="muted small">STUDENTS</div></div>
     <div class="card"><div class="stat-num">${db.tutors.length}</div><div class="muted small">TUTORS</div></div>
     <div class="card"><div class="stat-num">${present}</div><div class="muted small">PRESENT TODAY</div></div>
-    <div class="card"><div class="stat-num">${newEnq}</div><div class="muted small">NEW ENQUIRIES</div></div></div>
+    ${s.role==='admin'?`<div class="card"><div class="stat-num">${newEnq}</div><div class="muted small">NEW ENQUIRIES</div></div>`:''}</div>
     <div style="height:14px"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="#/portal/attendance"><button type="button">✓ Mark Today’s Attendance</button></a></div>
     <div style="height:14px"></div>
     <div class="card"><h3>Needs attention</h3>
       ${needsAttention.length? needsAttention.map(n=>`<p>⚠️ ${esc(n.name)} — ${n.rate}% attendance over ${n.marked} marked days</p>`).join('') : '<p class="muted">No student below 75% attendance (with 3+ marked days).</p>'}
-      <p>Open homework: <strong>${openHw}</strong> · Pending fees: <strong>${pendingFees} (₹${pendingFeesTotal})</strong> · New enquiries: <strong>${newEnq}</strong></p></div>
+      <p>Open homework: <strong>${openHw}</strong> · Pending fees: <strong>${pendingFees} (₹${pendingFeesTotal})</strong>${s.role==='admin'?` · New enquiries: <strong>${newEnq}</strong>`:''}</p></div>
     <div style="height:14px"></div>
     <div class="grid cols2">
       <div class="card"><h3>Attendance Trend — last 7 marked days</h3>${attendanceTrendHTML(s)}</div>
@@ -1193,7 +1253,7 @@ function sbLocalIds(){
   SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set(db[k].map(x=>x.id)); });
   ids.attendance=new Set();
   Object.entries(db.attendance||{}).forEach(([d,m])=>Object.keys(m).forEach(sid=>ids.attendance.add(sid+'|'+d)));
-  ids.settings=new Set(['settings','attendance_meta']);
+  ids.settings=new Set(['settings','attendance_meta','enquiries_seen_at']);
   return ids;
 }
 function sbEmptyDB(){
@@ -1235,6 +1295,13 @@ async function sbPullRemote(){
       if(/^[0-9a-f]{64}$/.test(v)) remote.adminPinHash=v;
       return;
     }
+    // New-enquiry seen state: stored RAW (ISO timestamp), not JSON.
+    // Only a plausible ISO timestamp is accepted; anything else is ignored.
+    if(row.key==='enquiries_seen_at' && typeof row.value==='string' && row.value){
+      const v=row.value.trim();
+      if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v)) remote.enquiriesSeenAt=v;
+      return;
+    }
     try{
       const val=JSON.parse(row.value);
       if(row.key==='settings' && val && typeof val==='object') remote.settings=Object.assign(defaultDB().settings, val);
@@ -1263,6 +1330,9 @@ function sbMergeFirstPull(remote){
   // Admin PIN hash: cloud wins if it has one; a hash set on this device
   // while offline is kept so the next push can seed it to the cloud.
   if(!remote.adminPinHash && db.adminPinHash) remote.adminPinHash=db.adminPinHash;
+  // Enquiries seen state: keep whichever device saw the list most
+  // recently, so marking seen on one device is not undone by a merge.
+  if(db.enquiriesSeenAt && (!remote.enquiriesSeenAt || db.enquiriesSeenAt>remote.enquiriesSeenAt)) remote.enquiriesSeenAt=db.enquiriesSeenAt;
   return remote;
 }
 /* Testimonials: the cloud may hold old paraphrased copies of the same
@@ -1348,6 +1418,8 @@ async function sbPush(){
   // deleted from the cloud by a device that merely has not pulled it yet.
   const settingsRows=[{key:'settings', value:JSON.stringify(db.settings)}, {key:'attendance_meta', value:JSON.stringify(db.attendanceMeta||{})}];
   if(db.adminPinHash) settingsRows.push({key:'admin_pin_hash', value:db.adminPinHash});
+  // Same for the enquiries seen timestamp: pushed only when set, never deleted.
+  if(db.enquiriesSeenAt) settingsRows.push({key:'enquiries_seen_at', value:db.enquiriesSeenAt});
   await sbUpsert('settings', settingsRows, 'key');
   sbRemoteIds=sbLocalIds();
   sbLastError=''; updateSyncBadge();
