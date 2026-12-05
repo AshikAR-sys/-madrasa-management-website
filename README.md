@@ -61,14 +61,22 @@ Data is cached in the browser (`localStorage`, key `noor_madrasa_db_v1`) so the 
 ## Admin PIN setup
 
 1. Choose a 4–6 digit PIN. Do **not** put it in git, chat, or code.
-2. Generate its SHA-256 hash:
-   ```bash
-   printf '<your-pin>' | shasum -a 256
-   ```
-3. First run in the app: log in as Admin / Nilofar with your chosen PIN once; the app stores only the hash in that browser (localStorage key `noor_admin_hash`).
-   There is no build step, so no environment variable is read — `ADMIN_PIN_HASH` does nothing in this static build and must be left empty (see `.env.example`).
+2. First run in the app: log in as Admin / Nilofar with your chosen PIN once.
+   - **With Supabase live:** that first login stores only the SHA-256 hash in the
+     shared database (settings table, key `admin_pin_hash`). The same PIN then
+     works on every device, and a fresh device **cannot** set its own admin PIN
+     — it must log in with the PIN you set. To change it later, use Admin →
+     Madrasa Info → “Change admin PIN” (the current PIN is required).
+   - **Without Supabase:** the hash is stored only in that browser (localStorage
+     key `noor_admin_hash`), so the PIN must be set again on each device — and
+     on a fresh device anyone could set one. Connect Supabase for the shared lock.
+3. There is no build step, so no environment variable is read — `ADMIN_PIN_HASH`
+   does nothing in this static build and must be left empty (see `.env.example`).
 
-If you lose the PIN, clear the site data for that browser and set it again on first login (admin only).
+If you lose the PIN, delete the `admin_pin_hash` row in Supabase → Table Editor →
+settings (or clear the site data for that browser when Supabase is not connected)
+and set it again on first login (admin only). Deleting the row lets the next
+first login set a new PIN — so only do this yourself, never share the dashboard.
 
 ## Deploy to Vercel (public website)
 
@@ -136,13 +144,16 @@ same anonymous key as the public pages. So anyone who reads the anon
 key out of the site's JavaScript can read and write every row through
 the Supabase API directly. That includes the student/parent PIN hashes
 (SHA-256 of a 4–6 digit PIN — brute-forceable offline by a determined
-person). The **admin PIN is NOT in Supabase at all** — it stays
-per-device in the admin's own browser, and the admin sets it once on
-each device she uses. Do not tell anyone the data is “fully secure”.
-Real admin-only protection is a future upgrade: Supabase Auth (admin
-signs in with email) + policies that check `auth.uid()` + server-side
-PIN verification. Until then, the sync is convenient and shared, not
-locked down.
+person) **and the admin PIN hash** (settings row `admin_pin_hash` — also
+SHA-256 of a 4–6 digit PIN, so the same brute-force warning applies,
+and someone with the anon key could overwrite that row directly and
+lock the admin out). Inside the app, only Nilofar can log in as admin
+and only she can change the PIN (current PIN required) — but the app
+cannot stop a direct API write with the anon key. Do not tell anyone
+the data is “fully secure”. Real admin-only protection is a future
+upgrade: Supabase Auth (admin signs in with email) + policies that
+check `auth.uid()` + server-side PIN verification. Until then, the sync
+is convenient and shared, not locked down.
 
 ## Manual test checklist
 

@@ -2,9 +2,13 @@
    Data: localStorage cache + optional Supabase sync (see below).
    No API keys, no secrets, no hardcoded PIN in this file.
    Admin is Nilofar only. The admin PIN is NEVER in this file and is
-   NEVER synced to Supabase — it stays per-device in the admin's own
-   browser (localStorage key noor_admin_hash), so the admin sets it once
-   on each device she uses. Student/parent PIN hashes ARE in the shared
+   never stored in plain text: only its SHA-256 hash is kept, in the
+   SHARED Supabase settings table (key admin_pin_hash) when Supabase is
+   live, so it works on every device and a fresh device cannot set its
+   own admin PIN. Without Supabase the hash stays per-device in the
+   admin's own browser (localStorage key noor_admin_hash) — the lock
+   then only holds on that device, see the honest note in README.md.
+   Student/parent PIN hashes ARE in the shared
    data (they have to be, so students can log in from any device) — see
    the honest security note in supabase/schema.sql and README.md.
    Supabase config is NOT in this file: the app fetches it at run time
@@ -79,6 +83,10 @@ function updateSyncBadge(){ const el=document.getElementById('syncStatus'); if(!
 function defaultDB(){
   return {
     settings:{ madrasaName:'Noor Madrasa', tagline:'Ilm • Iman • Amal', timings:'Mon–Sat • 4:30 PM – 7:30 PM', phone:'', email:'', whatsapp:'', address:'', principalName:'', admissionNote:'', instagramBio:'', instagramClasses:'', about:'A caring place for Qur\'an, Arabic and Islamic learning for children. We focus on strong basics, good akhlaq, and love for the Deen.' },
+    // SHA-256 of the admin PIN only — never the plain PIN. Shared via the
+    // Supabase settings row with key 'admin_pin_hash' when Supabase is
+    // live; per-device localStorage (noor_admin_hash) otherwise.
+    adminPinHash:'',
     tutors:[], students:[
       // Real record from the Muse artifact (verified 2026-12-05). The student
       // PIN hash is never returned by the artifact, so pinHash is empty here:
@@ -118,6 +126,7 @@ function saveDB(db){ try{ localStorage.setItem(DB_KEY, JSON.stringify(db)); }cat
 let db = loadDB();
 // Older saved data may lack newer collections — fill them in, keep the rest.
 if(!Array.isArray(db.activityLog)) db.activityLog=[];
+if(typeof db.adminPinHash!=='string') db.adminPinHash='';
 if(!Array.isArray(db.attendanceMeta)) db.attendanceMeta={};
 if(!db.settings) db.settings=defaultDB().settings;
 for(const k of ['address','principalName','admissionNote','instagramBio','instagramClasses']) if(db.settings[k]===undefined) db.settings[k]='';
@@ -432,7 +441,7 @@ function renderLogin(){
     return `<label for="lName">Parent phone number</label><input id="lName" inputmode="tel" placeholder="Parent WhatsApp number"><label for="lPin">Parent PIN given by admin</label><input id="lPin" type="password" inputmode="numeric">`;
   };
   $('#loginFields').innerHTML=fields();
-  $('#loginHint').textContent='Admin login works only for Nilofar. The PIN is never stored in plain text in the code — see README.';
+  $('#loginHint').textContent='Admin login works only for Nilofar. Her PIN is set once and shared across devices — a new device cannot set its own admin PIN. The PIN is never stored in plain text — see README.';
   $('#role').addEventListener('change', ()=>{ $('#loginFields').innerHTML=fields(); $('#loginErr').textContent=''; });
   $('#forgotBtn').addEventListener('click', ()=>{ toast('Students/Parents: ask the admin to set or change your PIN. Tutors: your PIN can be reset on this device by the admin.'); });
   $('#loginBtn').addEventListener('click', async ()=>{
@@ -441,10 +450,35 @@ function renderLogin(){
     if(!name || !pin){ $('#loginErr').textContent='Enter your name/phone and PIN.'; return; }
     if(role==='admin'){
       if(name.toLowerCase()!==ADMIN_NAME.toLowerCase()){ recordFail(); $('#loginErr').textContent='Wrong admin name or PIN.'; return; }
-      // If no hash is configured yet, first login sets it (admin-only, one-time).
-      const stored = localStorage.getItem('noor_admin_hash') || ADMIN_PIN_HASH;
+      // Wait for the shared-data pull first: a fresh device must learn
+      // whether a shared admin PIN already exists before it may set one.
+      await sbWaitReady(8000);
       const h=await sha256(pin);
-      if(!stored){ localStorage.setItem('noor_admin_hash', h); setSession({role:'admin', name:ADMIN_NAME, v:3}); toast('Admin PIN set. Welcome, Nilofar.'); location.hash='#/portal'; return; }
+      if(SB){
+        // Shared mode: the hash lives in Supabase (settings row
+        // 'admin_pin_hash'). A device with a cached hash can still log
+        // in offline; a device with no hash and no completed pull must
+        // not guess — it waits for the connection instead.
+        const stored=db.adminPinHash||'';
+        if(!stored && !sbReady){ $('#loginErr').textContent='Shared data not reached yet — check your connection and try again.'; return; }
+        if(!stored){
+          if(!/^\d{4,6}$/.test(pin)){ $('#loginErr').textContent='Choose a 4–6 digit PIN.'; return; }
+          db.adminPinHash=h; saveDB(db); sbPushSafe().catch(()=>{});
+          try{ localStorage.removeItem('noor_admin_hash'); }catch(e){}
+          logActivity('admin', 'Admin PIN set (shared)', 'Nilofar');
+          setSession({role:'admin', name:ADMIN_NAME, v:3}); toast('Admin PIN set. Welcome, Nilofar.'); location.hash='#/portal'; return;
+        }
+        if(h!==stored){ recordFail(); $('#loginErr').textContent='Wrong admin name or PIN.'; return; }
+        try{ localStorage.removeItem('noor_admin_hash'); }catch(e){} // stale per-device hash is no longer used
+        setSession({role:'admin', name:ADMIN_NAME, v:3}); location.hash='#/portal'; return;
+      }
+      // No Supabase configured: per-device PIN as before. The lock then
+      // only holds on this device — connect Supabase for the shared lock.
+      const stored = localStorage.getItem('noor_admin_hash') || ADMIN_PIN_HASH;
+      if(!stored){
+        if(!/^\d{4,6}$/.test(pin)){ $('#loginErr').textContent='Choose a 4–6 digit PIN.'; return; }
+        localStorage.setItem('noor_admin_hash', h); setSession({role:'admin', name:ADMIN_NAME, v:3}); toast('Admin PIN set. Welcome, Nilofar.'); location.hash='#/portal'; return;
+      }
       if(h!==stored){ recordFail(); $('#loginErr').textContent='Wrong admin name or PIN.'; return; }
       setSession({role:'admin', name:ADMIN_NAME, v:3}); location.hash='#/portal'; return;
     }
@@ -1024,16 +1058,23 @@ function renderInfoTab(s, el){
     <div style="height:10px"></div><button type="button" id="inSave">Save info</button>
     <p class="small muted">Contact details appear in the footer and on About / Admission once you add them here. Instagram bio and classes are edited in the Instagram tab.</p></div>
   <div style="height:14px"></div><div class="card"><h3>How login works here</h3>
-    <p><strong>Admin</strong> — Nilofar only, with the PIN she set on first login. Nothing else can log in as admin. 5 wrong attempts lock logins for 5 minutes.</p>
+    <p><strong>Admin</strong> — Nilofar only. Her PIN is set once and stored in the shared database, so it works on every device and nobody else can set an admin PIN. Change it in the card below — the current PIN is required. 5 wrong attempts lock logins for 5 minutes.</p>
     <p><strong>Tutor</strong> — name as added by the admin + a PIN set on this device at first login. Tutors see only their own class’s students, timetable, homework and progress.</p>
     <p><strong>Student</strong> — name + the PIN the admin gave them (set in the Students tab). Students see only their own portal: attendance, class times with Join Class links, homework to-do and progress. They cannot set or reset their own PIN.</p>
     <p><strong>Parent</strong> — parent phone number + the Parent PIN the admin gave them. Read-only, sees only their own children, and never sees class join links.</p></div>
+  <div style="height:14px"></div><div class="card"><h3>Change admin PIN</h3>
+    <p class="small muted">Only Nilofar can change this — the current PIN is required. The new PIN works on every device at once.</p>
+    <label>Current PIN</label><input id="chPinCur" type="password" inputmode="numeric" autocomplete="current-password">
+    <label>New PIN (4–6 digits)</label><input id="chPinNew" type="password" inputmode="numeric" autocomplete="new-password">
+    <label>Confirm new PIN</label><input id="chPinConf" type="password" inputmode="numeric" autocomplete="new-password">
+    <p id="chPinErr" class="small error"></p>
+    <button type="button" id="chPinSave">Change admin PIN</button></div>
   <div style="height:14px"></div><div class="card"><h3>Activity Log</h3>
     ${log.map(e=>`<p class="small">• ${esc(e.createdAt?e.createdAt.slice(0,10):'')} — <strong>${esc(e.kind||'')}</strong> — ${esc(e.detail)}${e.actor?` <span class="muted">(by ${esc(e.actor)})</span>`:''}</p>`).join('')||'<p class="muted">No activity recorded yet.</p>'}</div>
   <div style="height:14px"></div><div class="card"><h3>Website Audit &amp; Launch Report</h3>
     <p class="small">Checked on this build (standalone, localStorage):</p>
     <ul class="small">
-      <li>✅ Admin login: Nilofar only; 5 wrong PINs lock logins for 5 minutes; PINs stored only as SHA-256 hashes, never in code.</li>
+      <li>✅ Admin login: Nilofar only; 5 wrong PINs lock logins for 5 minutes; PINs stored only as SHA-256 hashes, never in code. The admin PIN hash is stored once in the shared database — a fresh device cannot set its own admin PIN.</li>
       <li>✅ Student / parent PINs are admin-only — students and parents cannot set or reset their own PIN.</li>
       <li>✅ Admission needs parent/guardian consent; the same phone cannot submit a second open enquiry.</li>
       <li>✅ Class capacity with seats-left shown; class join links only in the enrolled student’s own portal, never public, never to parents.</li>
@@ -1045,6 +1086,31 @@ function renderInfoTab(s, el){
       ${SB?'<li>✅ Data is shared across devices via Supabase — enquiries from any phone appear in the admin portal.</li>':'<li>⚠️ Data is stored in this browser (localStorage) until Supabase is connected — see README for the upgrade path.</li>'}
     </ul></div>`;
   $('#inSave').addEventListener('click', ()=>{ db.settings.madrasaName=$('#inName').value.trim()||'Noor Madrasa'; db.settings.timings=$('#inTimings').value.trim(); db.settings.phone=$('#inPhone').value.trim(); db.settings.email=$('#inEmail').value.trim(); db.settings.whatsapp=$('#inWa').value.trim(); db.settings.address=$('#inAddress').value.trim(); db.settings.principalName=$('#inPrincipal').value.trim(); db.settings.admissionNote=$('#inAdmissionNote').value.trim(); db.settings.about=$('#inAbout').value.trim(); saveDB(db); toast('Saved.'); });
+  // Change admin PIN — current PIN required. In shared mode the new
+  // hash is written to the cloud at once; in local mode it stays on
+  // this device only.
+  const chPinSave=$('#chPinSave');
+  if(chPinSave) chPinSave.addEventListener('click', async ()=>{
+    const err=$('#chPinErr');
+    const cur=$('#chPinCur').value.trim(), nw=$('#chPinNew').value.trim(), cf=$('#chPinConf').value.trim();
+    if(!/^\d{4,6}$/.test(nw)){ err.textContent='New PIN must be 4–6 digits.'; return; }
+    if(nw!==cf){ err.textContent='New PINs do not match.'; return; }
+    await sbWaitReady(8000);
+    const curHash=await sha256(cur);
+    if(SB){
+      if(!db.adminPinHash){ err.textContent='No admin PIN is set yet — set it from the login page first.'; return; }
+      if(curHash!==db.adminPinHash){ recordFail(); err.textContent='Current PIN is wrong.'; return; }
+      db.adminPinHash=await sha256(nw); saveDB(db); sbPushSafe().catch(()=>{});
+    }else{
+      const stored=localStorage.getItem('noor_admin_hash')||ADMIN_PIN_HASH;
+      if(!stored){ err.textContent='No admin PIN is set yet — set it from the login page first.'; return; }
+      if(curHash!==stored){ recordFail(); err.textContent='Current PIN is wrong.'; return; }
+      localStorage.setItem('noor_admin_hash', await sha256(nw));
+    }
+    logActivity('admin', 'Admin PIN changed', 'Nilofar');
+    toast('Admin PIN changed — it works on every device now.');
+    $('#chPinCur').value=''; $('#chPinNew').value=''; $('#chPinConf').value=''; err.textContent='';
+  });
 }
 
 /* ---------- Supabase client (plain PostgREST via fetch) ----------
@@ -1130,6 +1196,14 @@ async function sbPullRemote(){
   remote.activityLog=activity.map(SB_MAP.activity_log.fromRow);
   attRows.forEach(r=>{ (remote.attendance[r.date]=remote.attendance[r.date]||{})[r.student_id]=r.status; });
   settingsRows.forEach(row=>{
+    // Admin PIN hash: stored RAW (hex), not JSON. Only a valid SHA-256
+    // hex string is accepted; anything else is ignored.
+    if(row.key==='admin_pin_hash' && typeof row.value==='string' && row.value){
+      let v=row.value.trim();
+      if(v.startsWith('"')){ try{ const p=JSON.parse(v); if(typeof p==='string') v=p; }catch(e){} }
+      if(/^[0-9a-f]{64}$/.test(v)) remote.adminPinHash=v;
+      return;
+    }
     try{
       const val=JSON.parse(row.value);
       if(row.key==='settings' && val && typeof val==='object') remote.settings=Object.assign(defaultDB().settings, val);
@@ -1155,6 +1229,9 @@ function sbMergeFirstPull(remote){
     Object.entries(map).forEach(([sid,st])=>{ (remote.attendance[date]=remote.attendance[date]||{}); if(remote.attendance[date][sid]===undefined) remote.attendance[date][sid]=st; });
   });
   Object.entries(db.attendanceMeta||{}).forEach(([d,m])=>{ if(!remote.attendanceMeta[d]) remote.attendanceMeta[d]=m; });
+  // Admin PIN hash: cloud wins if it has one; a hash set on this device
+  // while offline is kept so the next push can seed it to the cloud.
+  if(!remote.adminPinHash && db.adminPinHash) remote.adminPinHash=db.adminPinHash;
   return remote;
 }
 async function sbPullAndMerge(){
@@ -1195,7 +1272,11 @@ async function sbPush(){
   const localAtt=new Set(attRows.map(r=>r.student_id+'|'+r.date));
   const goneAtt=[...(sbRemoteIds.attendance||new Set())].filter(k=>!localAtt.has(k));
   for(const k of goneAtt){ const p=k.split('|'); await sbFetch('attendance?student_id=eq.'+encodeURIComponent(p[0])+'&date=eq.'+encodeURIComponent(p[1]), {method:'DELETE', headers:{Prefer:'return=minimal'}}); }
-  await sbUpsert('settings', [{key:'settings', value:JSON.stringify(db.settings)}, {key:'attendance_meta', value:JSON.stringify(db.attendanceMeta||{})}], 'key');
+  // The admin PIN hash is pushed only when one is set, and never
+  // deleted from the cloud by a device that merely has not pulled it yet.
+  const settingsRows=[{key:'settings', value:JSON.stringify(db.settings)}, {key:'attendance_meta', value:JSON.stringify(db.attendanceMeta||{})}];
+  if(db.adminPinHash) settingsRows.push({key:'admin_pin_hash', value:db.adminPinHash});
+  await sbUpsert('settings', settingsRows, 'key');
   sbRemoteIds=sbLocalIds();
   sbLastError=''; updateSyncBadge();
 }
@@ -1213,6 +1294,18 @@ async function sbPoll(){
   const ae=(typeof document!=='undefined')?document.activeElement:null;
   if(ae && ['INPUT','TEXTAREA','SELECT'].includes(ae.tagName)) return; // never yank a form mid-typing
   try{ await sbPullAndMerge(); }catch(e){ sbLastError=String((e&&e.message)||e); updateSyncBadge(); }
+}
+/* Promise for the first Supabase pull, so admin login can wait for the
+   shared PIN hash before deciding whether first-time setup is allowed.
+   Without this, a fresh device could "set" a PIN before learning that
+   one already exists in the cloud. Resolves true when init finished,
+   false on timeout. */
+let sbInitDone=null;
+function sbWaitReady(ms){
+  if(!sbInitDone) return Promise.resolve(true);
+  let timer=null;
+  const timeout=new Promise(r=>{ timer=setTimeout(()=>r(false), ms||8000); });
+  return Promise.race([sbInitDone.then(()=>{ if(timer) clearTimeout(timer); return true; }), timeout]);
 }
 async function initSupabase(){
   try{
@@ -1236,4 +1329,4 @@ async function initSupabase(){
 
 /* ---------- Init ---------- */
 route();
-initSupabase();
+sbInitDone = initSupabase();

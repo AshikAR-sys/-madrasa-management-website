@@ -167,9 +167,13 @@ create table if not exists settings (
 --     SHA-256 of a 4–6 digit PIN, so a determined person with the hash
 --     can brute-force the PIN offline. Keep PINs 6 digits, and treat
 --     this as a known weakness until server-side login exists.
---   * the admin PIN is deliberately NOT stored in Supabase at all — it
---     stays per-device in the admin's own browser (localStorage key
---     noor_admin_hash), exactly as before.
+--   * the admin PIN hash lives in the settings table (key
+--     admin_pin_hash), SHA-256 only, never the plain PIN. Inside the
+--     app only Nilofar can log in as admin and only she can change it
+--     (current PIN required), and a fresh device cannot set its own.
+--     BUT anyone with the anon key could overwrite that row directly
+--     through the API and lock the admin out — the app cannot stop a
+--     direct API write. Same brute-force warning as above.
 -- Real admin-only protection needs Supabase Auth (admin signs in with
 -- email) + policies that check auth.uid(), plus a server function for
 -- PIN verification. That is a future upgrade, not this one. Do NOT
