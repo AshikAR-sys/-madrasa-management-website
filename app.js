@@ -281,7 +281,7 @@ function renderPortal(s){
     : s.role==='student'
     ? [['dashboard','My Portal'],['homework','My Homework'],['progress','My Progress']]
     : [['dashboard','Parent Portal']];
-  const cur=(location.hash.split('/')[1]||'dashboard');
+  const cur=(location.hash.split('/')[2]||'dashboard');
   const tab = tabs.some(([k])=>k===cur) ? cur : 'dashboard';
   $('#app').innerHTML=`
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
