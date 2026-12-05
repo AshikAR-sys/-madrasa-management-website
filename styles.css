@@ -294,3 +294,35 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
   .portal-logout{width:auto;margin-top:10px}
   .trend-chart{height:120px}
 }
+
+/* ---------- Ramadan Timetable page ----------
+   The 30-day table scrolls horizontally inside its card on phones —
+   it never makes the page itself overflow. Today's row is highlighted
+   in gold so it is easy to find. */
+.ramadan-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ramadan-table-wrap table{min-width:560px}
+tr.ramadan-today{background:rgba(242,196,155,.16)}
+tr.ramadan-today td{border-bottom-color:rgba(242,196,155,.45)}
+.ramadan-table-wrap input[type="time"]{width:auto;min-width:110px;padding:7px 9px}
+
+/* ---------- Islamic cursor animation ----------
+   Brief fading gold sparkles + an 8-point star ripple on click.
+   The layer and every particle are pointer-events:none, so clicks are
+   never blocked. NOT a persistent object following the cursor — each
+   particle lives under a second and is then removed. Disabled entirely
+   under prefers-reduced-motion; never initialised on touch devices
+   (see initCursorFx in app.js). */
+#cursorFx{position:fixed;inset:0;pointer-events:none;z-index:45;overflow:hidden}
+.fx-spark{position:absolute;pointer-events:none;color:#E8C47C;text-shadow:0 0 6px rgba(232,196,124,.75);animation:fxSpark .8s ease-out forwards;will-change:transform,opacity;line-height:1}
+@keyframes fxSpark{
+  0%{opacity:.95;transform:translate(-50%,-50%) scale(.55) rotate(0deg)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--fx-dx,0px)),calc(-50% + var(--fx-dy,-12px))) scale(1.1) rotate(45deg)}
+}
+.fx-ripple{position:absolute;pointer-events:none;animation:fxRipple .85s ease-out forwards;will-change:transform,opacity;line-height:0}
+@keyframes fxRipple{
+  0%{opacity:.9;transform:translate(-50%,-50%) scale(.25)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}
+}
+@media (prefers-reduced-motion: reduce){
+  .fx-spark,.fx-ripple{display:none!important}
+}

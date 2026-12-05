@@ -39,6 +39,12 @@ async function sha256(str){
 }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function todayISO(){ return new Date().toISOString().slice(0,10); }
+/* Local-date ISO (todayISO is UTC — for "today" in the visitor's own
+   timezone, e.g. which Ramadan row to highlight, local is correct). */
+function localISODate(d){ const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
+function minsToHHMM(m){ const p=n=>String(n).padStart(2,'0'); return p(Math.floor(m/60))+':'+p(m%60); }
+function hhmmToMins(t){ const m=String(t||'').match(/^(\d{1,2}):(\d{2})$/); return m? (+m[1])*60+(+m[2]) : null; }
+function fmtTime12(t){ const m=hhmmToMins(t); if(m===null) return esc(t||''); let h=Math.floor(m/60); const mm=m%60; const ap=h>=12?'PM':'AM'; h=h%12||12; return h+':'+String(mm).padStart(2,'0')+' '+ap; }
 function normPhone(p){ return String(p||'').replace(/[^0-9]/g,'').replace(/^91(?=\d{10}$)/,''); }
 function waLink(phone, msg){ const n=normPhone(phone); const num=n.length===10?'91'+n:n; return 'https://wa.me/'+num+'?text='+encodeURIComponent(msg); }
 /* Admissions are open worldwide, not only in India. The admission form
@@ -111,6 +117,10 @@ function defaultDB(){
     // Supabase settings row with key 'enquiries_seen_at' so it syncs
     // across the admin's devices; localStorage holds it when Supabase
     // is not configured. Empty = the list has never been seen.
+    // Ramadan timetable (estimated Trichy timings, admin-editable in the
+    // portal Ramadan tab). Shared via the Supabase settings row with key
+    // 'ramadan' (JSON), same mechanism as the other settings.
+    ramadan: defaultRamadanData(),
     tutors:[], students:[
       // Real record from the Muse artifact (verified 2026-12-05). The student
       // PIN hash is never returned by the artifact, so pinHash is empty here:
@@ -159,6 +169,7 @@ if(!Array.isArray(db.attendanceMeta)) db.attendanceMeta={};
 (db.tutors||[]).forEach(t=>{ if(typeof t.pinHash!=='string') t.pinHash=''; });
 try{ if(typeof localStorage!=='undefined' && localStorage.length!==undefined){ const dead=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf('noor_tutor_pin_')===0) dead.push(k); } dead.forEach(k=>localStorage.removeItem(k)); } }catch(e){}
 if(!db.settings) db.settings=defaultDB().settings;
+if(!db.ramadan || !Array.isArray(db.ramadan.days)) db.ramadan=defaultRamadanData();
 for(const k of ['address','principalName','admissionNote','instagramBio','instagramClasses']) if(db.settings[k]===undefined) db.settings[k]='';
 // Activity log (admin audit view): newest first when shown.
 function logActivity(kind, detail, actor){
@@ -182,7 +193,7 @@ function tutorByName(n){ return db.tutors.find(t=>t.name.toLowerCase()===String(
    in the header's first row (see index.html #headerLogin) so it is always
    visible on phones without swiping. On desktop it sits at the right end
    of the same top row, exactly as before. */
-const TOP_NAV_PAGES=[['home','Home'],['courses','Courses'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
+const TOP_NAV_PAGES=[['home','Home'],['courses','Courses'],['ramadan','Ramadan'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
 function renderNav(){
   const cur=(location.hash||'#/home').replace('#/','').split('/')[0];
   const topHtml=TOP_NAV_PAGES.map(([k,label])=>{
@@ -207,6 +218,8 @@ function renderNav(){
 }
 function route(){
   renderNav();
+  // The Ramadan countdown ticks on a timer — stop it when leaving the page.
+  if(ramadanTimer){ clearInterval(ramadanTimer); ramadanTimer=null; }
   const hash=(location.hash||'#/home').replace('#/','');
   const [page, arg]=hash.split('/');
   const s=getSession();
@@ -214,6 +227,7 @@ function route(){
   if(page==='portal') return renderPortal(s);
   if(page==='home') return renderHome();
   if(page==='courses') return renderCourses();
+  if(page==='ramadan') return renderRamadan();
   if(page==='reviews') return renderReviews();
   if(page==='admission') return renderAdmission();
   if(page==='instagram') return renderInstagram();
@@ -304,6 +318,134 @@ function renderCourses(){
     <div class="grid cols2 course-grid">${list.map(courseCard).join('')||'<p class="muted">No courses in this level yet.</p>'}</div>`;
   document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click', ()=>{ courseFilter=b.dataset.filter; renderCourses(); }));
 }
+/* ---------- Ramadan Timetable ----------
+   Estimated Sehri (Suhoor ends) & Iftar timings for Trichy, Tamil Nadu.
+   HONEST NOTE: these are approximate, interpolated from the expected
+   drift across the month (Sehri ~05:18 → ~05:05 AM, Iftar ~06:18 →
+   ~06:28 PM). They are NOT verified mosque timings — the page says so
+   plainly, and the admin can correct every day in the portal (Ramadan
+   tab). Dates: Ramadan 1448 AH, first fast expected Tue 9 Feb 2027,
+   Eid al-Fitr expected Wed 10 Mar 2027 if the month is 29 days; the
+   table lists 30 days (9 Feb – 10 Mar) because Ramadan may be 29 or 30
+   days depending on moon sighting — the page says that too. */
+function defaultRamadanData(){
+  const days=[];
+  const start=new Date(2027,1,9); // 9 Feb 2027, first fast (Tue)
+  for(let i=0;i<30;i++){
+    const d=new Date(start.getFullYear(), start.getMonth(), start.getDate()+i);
+    const sehriMin=318-Math.round(i*(13/29)); // 05:18 -> 05:05
+    const iftarMin=1098+Math.round(i*(10/29)); // 18:18 -> 18:28
+    days.push({date:localISODate(d), sehri:minsToHHMM(sehriMin), iftar:minsToHHMM(iftarMin)});
+  }
+  return {
+    hijriYear:'1448 AH',
+    startDate:'2027-02-09',
+    eidDate:'2027-03-10',
+    classNote:'During Ramadan, classes run at adjusted hours — please check with the madrasa for your batch timing.',
+    taraweehNote:'Taraweeh prayers are held every night after Isha. Children are welcome with a parent.',
+    days
+  };
+}
+function getRamadan(){
+  const r=db.ramadan;
+  if(r && Array.isArray(r.days) && r.days.length && r.days.every(d=>d && typeof d.date==='string' && hhmmToMins(d.sehri)!==null && hhmmToMins(d.iftar)!==null)){
+    return {hijriYear:r.hijriYear||'1448 AH', startDate:r.startDate||r.days[0].date, eidDate:r.eidDate||'', classNote:r.classNote||'', taraweehNote:r.taraweehNote||'', days:r.days};
+  }
+  return defaultRamadanData();
+}
+function ashraFor(i){ return i<10?'Rehmat':i<20?'Maghfirat':'Nijat'; }
+function fastDuration(d){ const s=hhmmToMins(d.sehri), e=hhmmToMins(d.iftar); if(s===null||e===null) return '—'; const m=e-s; return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'; }
+function prettyDate(dateStr){ try{ return new Date(dateStr+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short', day:'numeric', month:'short', year:'numeric'}); }catch(e){ return dateStr; } }
+/* Pure countdown state for a given moment (visitor's device clock).
+   Phases: 'before' (counts down to the first Sehri), 'during' (counts
+   down to today's Sehri end, then to Iftar, then to tomorrow's Sehri),
+   'after' (Ramadan has ended). */
+function ramadanState(now){
+  const r=getRamadan();
+  const d0=now||new Date();
+  const at=(dateStr, hhmm)=>{ const m=hhmmToMins(hhmm); const d=new Date(dateStr+'T00:00:00'); return new Date(d.getTime()+m*60000); };
+  const first=r.days[0], last=r.days[r.days.length-1];
+  const startAt=at(first.date, first.sehri), endAt=at(last.date, last.iftar);
+  // 'Before' ends at midnight starting the first fast day: at 4 AM on
+  // day 1 the fast has not begun yet, but Sehri is already under way,
+  // so the page should count down to "Sehri ends", not to "Ramadan
+  // begins". (Before this fix, 04:00 on day 1 wrongly said "Ramadan
+  // begins in" because it compared against the Sehri-end time.)
+  const firstDayStart=new Date(first.date+'T00:00:00');
+  if(d0<firstDayStart) return {phase:'before', label:'Ramadan begins in', target:startAt, today:-1, sub:'First fast: '+prettyDate(first.date)};
+  if(d0>endAt) return {phase:'after', label:'Ramadan has ended', target:null, today:-1, sub:r.eidDate?('Eid al-Fitr expected: '+prettyDate(r.eidDate)):'Eid al-Fitr — date by moon sighting'};
+  const todayStr=localISODate(d0);
+  const idx=r.days.findIndex(d=>d.date===todayStr);
+  if(idx<0) return {phase:'during', label:'', target:null, today:-1, sub:''};
+  const today=r.days[idx];
+  const sehriAt=at(today.date, today.sehri), iftarAt=at(today.date, today.iftar);
+  if(d0<sehriAt) return {phase:'during', label:'Sehri ends in', target:sehriAt, today:idx, sub:'Today is Roza '+(idx+1)+' · Sehri ends '+fmtTime12(today.sehri)};
+  if(d0<iftarAt) return {phase:'during', label:'Iftar in', target:iftarAt, today:idx, sub:'Today is Roza '+(idx+1)+' · Iftar at '+fmtTime12(today.iftar)};
+  if(idx+1<r.days.length) return {phase:'during', label:'Next Sehri in', target:at(r.days[idx+1].date, r.days[idx+1].sehri), today:idx, sub:'Roza '+(idx+1)+' complete · Next fast: '+prettyDate(r.days[idx+1].date)};
+  return {phase:'after', label:'Ramadan has ended', target:null, today:idx, sub:r.eidDate?('Eid al-Fitr expected: '+prettyDate(r.eidDate)):'Eid al-Fitr — date by moon sighting'};
+}
+function countdownText(target, now){
+  let s=Math.max(0, Math.floor((target-(now||new Date()))/1000));
+  const d=Math.floor(s/86400); s-=d*86400;
+  const h=Math.floor(s/3600); s-=h*3600;
+  const m=Math.floor(s/60); const sec=s-m*60;
+  const parts=[];
+  if(d) parts.push(d+'d');
+  parts.push(String(h).padStart(2,'0')+'h', String(m).padStart(2,'0')+'m', String(sec).padStart(2,'0')+'s');
+  return parts.join(' ');
+}
+let ramadanTimer=null;
+function renderRamadan(now){
+  const r=getRamadan();
+  const d0=now||new Date();
+  const st=ramadanState(d0);
+  const todayStr=localISODate(d0);
+  const first=r.days[0], last=r.days[r.days.length-1];
+  const todayRow=st.today>=0?r.days[st.today]:null;
+  if(ramadanTimer){ clearInterval(ramadanTimer); ramadanTimer=null; }
+  $('#app').innerHTML=`
+  <h1 style="margin-bottom:4px">🌙 Ramadan Timetable</h1>
+  <p class="muted">Ramadan ${esc(r.hijriYear)} · ${esc(prettyDate(first.date))} – ${esc(prettyDate(last.date))} (expected) · Trichy, Tamil Nadu</p>
+  <div class="card banner" style="text-align:center">
+    <p class="section-label" style="margin:0">Live countdown — your device time</p>
+    <div class="stat-num" id="ramadanCountdown">${st.target?esc(countdownText(st.target, d0)):'—'}</div>
+    <p style="margin:.2em 0"><strong>${esc(st.label)}</strong></p>
+    <p class="muted small" id="ramadanCountdownSub">${esc(st.sub||'')}</p>
+    ${todayRow?`<p>Today (Roza ${st.today+1}) — Sehri ends <strong>${esc(fmtTime12(todayRow.sehri))}</strong> · Iftar <strong>${esc(fmtTime12(todayRow.iftar))}</strong> · Fasting <strong>${esc(fastDuration(todayRow))}</strong></p>`:''}
+  </div>
+  <div style="height:14px"></div>
+  <div class="card"><p class="small" style="margin:0">⏰ <strong>Estimated timings</strong> — these Sehri &amp; Iftar times are approximate for Trichy and the admin can correct them in the portal (Ramadan tab). Please confirm with your local masjid. Dates are subject to moon sighting and may shift by a day${r.eidDate?`; Eid al-Fitr is expected ${esc(prettyDate(r.eidDate))} if Ramadan is 29 days`:''}.</p></div>
+  <div style="height:14px"></div>
+  <div class="card">
+    <h3 style="margin-top:0">Daily Timetable — ${r.days.length} days</h3>
+    <div class="ramadan-table-wrap"><table aria-label="Ramadan daily timetable">
+      <thead><tr><th>Roza</th><th>Date</th><th>Sehri ends</th><th>Iftar</th><th>Fasting</th><th>Ashra</th></tr></thead>
+      <tbody>${r.days.map((d,i)=>`<tr class="${d.date===todayStr?'ramadan-today':''}"><td><strong>${i+1}</strong>${d.date===todayStr?' <span class="pill ok">Today</span>':''}</td><td>${esc(prettyDate(d.date))}</td><td>${esc(fmtTime12(d.sehri))}</td><td>${esc(fmtTime12(d.iftar))}</td><td>${esc(fastDuration(d))}</td><td><span class="pill">${ashraFor(i)}</span></td></tr>`).join('')}</tbody>
+    </table></div>
+    <p class="small muted">Ashra: Days 1–10 Rehmat (Mercy) · Days 11–20 Maghfirat (Forgiveness) · Days 21–30 Nijat (Salvation).</p>
+  </div>
+  <div style="height:14px"></div>
+  <div class="grid cols2">
+    <div class="card"><h3>🕌 Class Timings in Ramadan</h3><p>${esc(r.classNote||'—')}</p></div>
+    <div class="card"><h3>🌙 Taraweeh</h3><p>${esc(r.taraweehNote||'—')}</p></div>
+  </div>
+  <div style="height:14px"></div>
+  <p class="small muted">Timings shown are estimates for Trichy, Tamil Nadu. The admin updates them from the portal (Ramadan tab) and they sync to every device.</p>`;
+  // Live countdown, ticking every second while this page is open.
+  if(st.target){
+    ramadanTimer=setInterval(()=>{
+      const el=document.getElementById('ramadanCountdown');
+      if(!el){ clearInterval(ramadanTimer); ramadanTimer=null; return; }
+      const s2=ramadanState(new Date());
+      if(s2.phase!==st.phase || (s2.target && st.target && s2.target.getTime()!==st.target.getTime())){
+        // Phase changed (e.g. Sehri passed, now counting to Iftar) — re-render.
+        renderRamadan();
+        return;
+      }
+      el.textContent=countdownText(s2.target, new Date());
+    }, 1000);
+  }
+}
 function renderHome(){
   const s=db.settings;
   const featured=db.testimonials.filter(t=>t.published).slice(0,3);
@@ -322,6 +464,11 @@ function renderHome(){
     <p class="hero-teacher small">Teacher: Nilofar Mustaq · @_nilofar.mustaq_ · ${esc(s.timings)}</p>
   </section>
   <div style="height:14px"></div>${statsCards()}
+  <div style="height:14px"></div>
+  <div class="card banner" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+    <div><strong>🌙 Ramadan ${esc(getRamadan().hijriYear)} Timetable</strong><p class="muted small" style="margin:.2em 0 0">Sehri &amp; Iftar timings for Trichy — daily timetable, live countdown and Taraweeh notes.</p></div>
+    <a href="#/ramadan"><button type="button">View Ramadan Timetable →</button></a>
+  </div>
   <div style="height:14px"></div>
   <div class="trust-strip">
     <span>🕐 ${esc(s.timings)}</span><span>🎙️ 1-to-1 Tajweed Correction</span><span>📊 Attendance Parents Can Track</span><span>👩‍🏫 Personal Attention, Small Batches</span><span>📱 Online &amp; In-Person Classes</span>
@@ -596,7 +743,7 @@ function markEnquiriesSeen(){
 function renderPortal(s){
   if(!s){ location.hash='#/login'; return; }
   const tabs = s.role==='admin'
-    ? [['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['timetable','Timetable'],['tutors','Tutors'],['homework','Homework & Fees'],['progress','Progress'],['reviews','Reviews'],['enquiries','Enquiries'],['instagram','Instagram'],['info','Madrasa Info']]
+    ? [['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['timetable','Timetable'],['tutors','Tutors'],['homework','Homework & Fees'],['progress','Progress'],['reviews','Reviews'],['enquiries','Enquiries'],['instagram','Instagram'],['ramadan','Ramadan'],['info','Madrasa Info']]
     : s.role==='tutor'
     ? [['dashboard','Dashboard'],['students','My Students'],['attendance','Attendance'],['timetable','My Timetable'],['homework','Homework'],['progress','Progress']]
     : s.role==='student'
@@ -650,6 +797,7 @@ function renderPortalTab(s, tab){
   if(tab==='reviews') return renderReviewsTab(s, el);
   if(tab==='enquiries') return renderEnquiriesTab(s, el);
   if(tab==='instagram') return renderInstagramTab(s, el);
+  if(tab==='ramadan') return renderRamadanTab(s, el);
   if(tab==='info') return renderInfoTab(s, el);
   el.innerHTML='<div class="card">Unknown tab.</div>';
 }
@@ -1151,6 +1299,65 @@ function renderInstagramTab(s, el){
   document.querySelectorAll('[data-andel]').forEach(b=>b.addEventListener('click', ()=>{ db.announcements=db.announcements.filter(a=>a.id!==b.dataset.andel); saveDB(db); renderPortalTab(s,'instagram'); }));
   const igSave=$('#inIgSave'); if(igSave) igSave.addEventListener('click', ()=>{ db.settings.instagramBio=$('#inBio').value.trim(); db.settings.instagramClasses=$('#inClasses').value.trim(); saveDB(db); toast('Saved.'); });
 }
+/* ---------- Ramadan (admin only) ----------
+   The admin edits the Hijri year, start date, Eid date, per-day Sehri &
+   Iftar times and the two notes. Saved into db.ramadan, which syncs via
+   the shared Supabase settings row (key 'ramadan') like the other
+   settings — tutors, students and parents never see this tab (it is not
+   in their sidebar lists at all). Changing the start date re-dates all
+   rows on save, keeping each day's Sehri/Iftar times. */
+function renderRamadanTab(s, el){
+  if(s.role!=='admin'){ el.innerHTML='<div class="card">Ramadan settings are editable by the admin only.</div>'; return; }
+  const r=getRamadan();
+  el.innerHTML=`<h2>🌙 Ramadan Timetable</h2>
+  <p class="muted">These timings show on the public <a href="#/ramadan">Ramadan page</a> and sync to every device. They are estimates for Trichy — correct them here after checking with the local masjid.</p>
+  <div class="card">
+    <div class="form-row">
+      <div><label>Hijri year</label><input id="rmHijri" value="${esc(r.hijriYear)}"></div>
+      <div><label>First fast (start date)</label><input id="rmStart" type="date" value="${esc(r.startDate)}"></div>
+    </div>
+    <label>Eid al-Fitr (expected date)</label><input id="rmEid" type="date" value="${esc(r.eidDate)}">
+    <label>Class timings during Ramadan</label><textarea id="rmClassNote" rows="2">${esc(r.classNote)}</textarea>
+    <label>Taraweeh note</label><textarea id="rmTaraweeh" rows="2">${esc(r.taraweehNote)}</textarea>
+    <p class="small muted">Changing the start date re-dates all ${r.days.length} rows on save, keeping each day's Sehri &amp; Iftar times.</p>
+  </div>
+  <div style="height:14px"></div>
+  <div class="card"><h3>Daily Sehri &amp; Iftar times</h3>
+    <div class="ramadan-table-wrap"><table aria-label="Edit daily Ramadan times">
+      <thead><tr><th>Roza</th><th>Date</th><th>Sehri ends</th><th>Iftar</th></tr></thead>
+      <tbody>${r.days.map((d,i)=>`<tr><td><strong>${i+1}</strong></td><td>${esc(prettyDate(d.date))}</td><td><input type="time" data-rm-sehri="${i}" value="${esc(d.sehri)}" aria-label="Sehri ends, Roza ${i+1}"></td><td><input type="time" data-rm-iftar="${i}" value="${esc(d.iftar)}" aria-label="Iftar, Roza ${i+1}"></td></tr>`).join('')}</tbody>
+    </table></div>
+    <div style="height:12px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" id="rmSave">Save Ramadan timetable</button>
+      <button type="button" class="secondary" id="rmReset">Reset to default timings</button>
+    </div>
+    <p id="rmErr" class="small error"></p>
+  </div>`;
+  $('#rmSave').addEventListener('click', ()=>{
+    const err=$('#rmErr');
+    const start=$('#rmStart').value||r.startDate;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(start)){ err.textContent='Pick a valid start date.'; return; }
+    const base=new Date(start+'T00:00:00');
+    if(isNaN(base.getTime())){ err.textContent='Pick a valid start date.'; return; }
+    const days=[];
+    for(let i=0;i<r.days.length;i++){
+      const sehri=document.querySelector(`[data-rm-sehri="${i}"]`).value;
+      const iftar=document.querySelector(`[data-rm-iftar="${i}"]`).value;
+      if(hhmmToMins(sehri)===null || hhmmToMins(iftar)===null){ err.textContent='Roza '+(i+1)+': enter a valid Sehri and Iftar time.'; return; }
+      const d=new Date(base.getFullYear(), base.getMonth(), base.getDate()+i);
+      days.push({date:localISODate(d), sehri, iftar});
+    }
+    db.ramadan={hijriYear:$('#rmHijri').value.trim()||'1448 AH', startDate:start, eidDate:$('#rmEid').value||'', classNote:$('#rmClassNote').value.trim(), taraweehNote:$('#rmTaraweeh').value.trim(), days};
+    saveDB(db); logActivity('ramadan', 'Ramadan timetable updated ('+days.length+' days, from '+start+')', s.name);
+    toast('Ramadan timetable saved — it shows on the public page now.'); renderPortalTab(s,'ramadan');
+  });
+  $('#rmReset').addEventListener('click', ()=>{
+    if(!confirm('Reset the Ramadan timetable to the default estimated timings for Trichy? Your edits will be lost.')) return;
+    db.ramadan=defaultRamadanData(); saveDB(db); logActivity('ramadan', 'Ramadan timetable reset to default timings', s.name);
+    toast('Reset to default timings.'); renderPortalTab(s,'ramadan');
+  });
+}
 function renderInfoTab(s, el){
   if(s.role!=='admin'){ el.innerHTML='<div class="card">Madrasa Info is editable by the admin only.</div>'; return; }
   const st=db.settings;
@@ -1272,7 +1479,7 @@ function sbLocalIds(){
   SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set(db[k].map(x=>x.id)); });
   ids.attendance=new Set();
   Object.entries(db.attendance||{}).forEach(([d,m])=>Object.keys(m).forEach(sid=>ids.attendance.add(sid+'|'+d)));
-  ids.settings=new Set(['settings','attendance_meta','enquiries_seen_at']);
+  ids.settings=new Set(['settings','attendance_meta','enquiries_seen_at','ramadan']);
   return ids;
 }
 function sbEmptyDB(){
@@ -1280,6 +1487,7 @@ function sbEmptyDB(){
   d.tutors=[]; d.students=[]; d.timetable=[]; d.attendance={}; d.attendanceMeta={};
   d.homework=[]; d.fees=[]; d.progress=[]; d.announcements=[]; d.testimonials=[];
   d.enquiries=[]; d.activityLog=[];
+  d.ramadan=null; // null = no 'ramadan' row in the cloud yet; filled below if one exists
   return d;
 }
 async function sbPullRemote(){
@@ -1321,12 +1529,27 @@ async function sbPullRemote(){
       if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v)) remote.enquiriesSeenAt=v;
       return;
     }
+    // Ramadan timetable: stored as JSON (same key/value settings row
+    // pattern as 'settings'). Only a well-formed object with a days
+    // array of valid rows is accepted; anything else is ignored and the
+    // page falls back to the default estimated timings.
+    if(row.key==='ramadan' && typeof row.value==='string' && row.value){
+      try{
+        const val=JSON.parse(row.value);
+        if(val && typeof val==='object' && Array.isArray(val.days) && val.days.length && val.days.every(d=>d && typeof d.date==='string' && hhmmToMins(d.sehri)!==null && hhmmToMins(d.iftar)!==null)) remote.ramadan=val;
+      }catch(e){}
+      return;
+    }
     try{
       const val=JSON.parse(row.value);
       if(row.key==='settings' && val && typeof val==='object') remote.settings=Object.assign(defaultDB().settings, val);
       if(row.key==='attendance_meta' && val && typeof val==='object') remote.attendanceMeta=val;
     }catch(e){}
   });
+  // No 'ramadan' row in the cloud yet: keep this device's copy (it may
+  // hold the admin's edits) instead of wiping it to null — the next
+  // push writes it to the cloud.
+  if(!remote.ramadan && db.ramadan) remote.ramadan=db.ramadan;
   const ids={};
   SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set(remote[k].map(x=>x.id)); });
   ids.attendance=new Set(attRows.map(r=>r.student_id+'|'+r.date));
@@ -1439,6 +1662,9 @@ async function sbPush(){
   if(db.adminPinHash) settingsRows.push({key:'admin_pin_hash', value:db.adminPinHash});
   // Same for the enquiries seen timestamp: pushed only when set, never deleted.
   if(db.enquiriesSeenAt) settingsRows.push({key:'enquiries_seen_at', value:db.enquiriesSeenAt});
+  // Ramadan timetable: pushed whenever set, so the admin's edits sync
+  // to every device. Never deleted from the cloud.
+  if(db.ramadan) settingsRows.push({key:'ramadan', value:JSON.stringify(db.ramadan)});
   await sbUpsert('settings', settingsRows, 'key');
   sbRemoteIds=sbLocalIds();
   sbLastError=''; updateSyncBadge();
@@ -1502,6 +1728,77 @@ async function initSupabase(){
   }
 }
 
+/* ---------- Islamic cursor animation ----------
+   Pointer devices only (mouse/trackpad): as the cursor moves, a few tiny
+   gold crescent-moon + star sparkles appear briefly at the cursor and
+   fade out fast — subtle, never a trail. On click, a gold 8-point
+   Islamic geometric star ripple spreads out from the click point and
+   fades. HARD RULES (the user rejected a round droplet following the
+   cursor before): nothing persistent follows the cursor — only brief
+   fading particles. The layer is pointer-events:none so clicks are
+   never blocked or delayed; particles are capped and throttled so
+   performance stays fine; prefers-reduced-motion disables it entirely;
+   touch devices never initialise it at all. */
+let cursorFxOn=false;
+function initCursorFx(){
+  if(cursorFxOn) return;
+  try{
+    if(typeof window==='undefined' || !window.matchMedia) return;
+    // Touch-only devices (phones/tablets) report a coarse pointer and NO
+    // fine pointer: stay inert there. Desktops report a fine pointer.
+    // (Headless browsers report pointer:none — neither — so the effect
+    // still initialises there and can be tested with synthetic mouse
+    // events. The pointermove/pointerdown handlers below also ignore
+    // non-mouse/pen input, so touch input never sparks on any device.)
+    if(window.matchMedia('(pointer:coarse)').matches && !window.matchMedia('(pointer:fine)').matches) return;
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  }catch(e){ return; }
+  const layer=document.createElement('div');
+  layer.id='cursorFx'; layer.setAttribute('aria-hidden','true');
+  document.body.appendChild(layer);
+  cursorFxOn=true;
+  let lastMove=0;
+  const glyphs=['☾','✦','✧','★'];
+  const FX_MAX=28; // cap live particles so a fast mouse never floods the page
+  function spawnSpark(x,y){
+    if(layer.childElementCount>=FX_MAX) return;
+    const s=document.createElement('span');
+    s.className='fx-spark';
+    s.textContent=glyphs[Math.floor(Math.random()*glyphs.length)];
+    s.style.left=x+'px'; s.style.top=y+'px';
+    s.style.fontSize=(8+Math.floor(Math.random()*7))+'px';
+    s.style.setProperty('--fx-dx', (Math.random()*24-12).toFixed(0)+'px');
+    s.style.setProperty('--fx-dy', (Math.random()*10-14).toFixed(0)+'px');
+    s.addEventListener('animationend', ()=>s.remove());
+    layer.appendChild(s);
+    setTimeout(()=>{ if(s.parentNode) s.remove(); }, 1200); // safety cleanup
+  }
+  function spawnRipple(x,y){
+    if(layer.childElementCount>=FX_MAX) return;
+    const r=document.createElement('span');
+    r.className='fx-ripple';
+    // 8-point Islamic geometric star: two overlapping squares, one
+    // rotated 45°, with a centre dot — drawn as inline SVG, no image.
+    r.innerHTML='<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><g fill="none" stroke="#E8C47C" stroke-width="1.6"><rect x="13" y="13" width="20" height="20"/><rect x="13" y="13" width="20" height="20" transform="rotate(45 23 23)"/><circle cx="23" cy="23" r="3.2" fill="#E8C47C" stroke="none"/></g></svg>';
+    r.style.left=x+'px'; r.style.top=y+'px';
+    r.addEventListener('animationend', ()=>r.remove());
+    layer.appendChild(r);
+    setTimeout(()=>{ if(r.parentNode) r.remove(); }, 1200);
+  }
+  document.addEventListener('pointermove', e=>{
+    if(e.pointerType && e.pointerType!=='mouse' && e.pointerType!=='pen') return;
+    const now=Date.now();
+    if(now-lastMove<55) return; // throttle: a few small sparkles, never a trail
+    lastMove=now;
+    spawnSpark(e.clientX, e.clientY);
+  }, {passive:true});
+  document.addEventListener('pointerdown', e=>{
+    if(e.pointerType && e.pointerType!=='mouse' && e.pointerType!=='pen') return;
+    spawnRipple(e.clientX, e.clientY);
+  }, {passive:true});
+}
+
 /* ---------- Init ---------- */
 route();
+initCursorFx();
 sbInitDone = initSupabase();
