@@ -179,3 +179,41 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
      so brand + login + theme icon all fit on the first header row. */
   .header-login{font-size:12px;padding:7px 9px}
 }
+
+/* ---------- Logged-in portal: management sidebar layout ----------
+   Matches the Muse artifact dashboard: a sidebar with the user's
+   name/role at the top, the section links, and Log out at the bottom.
+   The public top nav is untouched — this sidebar is only inside the
+   logged-in portal. On phones the sidebar becomes a horizontal scroll
+   row at the top of the portal content (never a bottom bar). */
+.portal-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}
+.portal-sidebar{position:sticky;top:76px;background:var(--glass);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border:1px solid var(--card-border);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+.portal-user{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:4px 4px 12px;border-bottom:1px solid var(--card-border);margin-bottom:12px}
+.portal-nav{display:flex;flex-direction:column;gap:4px}
+.portal-nav button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:1px solid transparent;border-radius:12px;padding:9px 12px;font-weight:600}
+.portal-nav button:hover{background:var(--card)}
+.portal-nav button.active{background:var(--teal);color:#fff}
+.portal-logout{width:100%;margin-top:12px}
+.portal-main{min-width:0}
+/* Attendance Trend — plain CSS bars from real attendance data */
+.trend-chart{display:flex;align-items:flex-end;gap:10px;height:140px;padding-top:8px}
+.trend-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
+.trend-bar{width:100%;max-width:34px;border-radius:8px 8px 0 0;background:linear-gradient(180deg,var(--teal-2),var(--teal))}
+.trend-num{font-size:12px;font-weight:700;color:var(--ink)}
+.trend-day{font-size:11px;color:var(--muted)}
+/* Students by Class — counts per class from real data */
+.class-row{display:grid;grid-template-columns:minmax(0,1fr) 1fr 28px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--card-border)}
+.class-row:last-child{border-bottom:0}
+.class-name{overflow-wrap:break-word}
+.class-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden}
+.class-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--terra))}
+@media(max-width:760px){
+  .portal-layout{grid-template-columns:1fr}
+  .portal-sidebar{position:static;padding:10px}
+  .portal-user{flex-direction:row;align-items:center;gap:8px;padding:2px 4px 10px}
+  .portal-nav{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .portal-nav::-webkit-scrollbar{display:none}
+  .portal-nav button{flex:0 0 auto;white-space:nowrap;width:auto}
+  .portal-logout{width:auto;margin-top:10px}
+  .trend-chart{height:120px}
+}

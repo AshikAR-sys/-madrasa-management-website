@@ -265,6 +265,13 @@ function renderLogin(){
 }
 
 /* ---------- Portal shell ---------- */
+/* ---------- Portal shell ----------
+   Management sidebar layout (as in the Muse artifact): the logged-in
+   portal shows a sidebar with the user's name/role at the top, the
+   section links, and Log out — instead of only pill tabs. The public
+   top nav stays exactly as it is; the sidebar is only inside the
+   logged-in portal. On phones the sidebar becomes a horizontal scroll
+   row at the top of the portal content (never a bottom bar). */
 function renderPortal(s){
   if(!s){ location.hash='#/login'; return; }
   const tabs = s.role==='admin'
@@ -280,10 +287,16 @@ function renderPortal(s){
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <h1 style="margin:0">Assalamu Alaikum, ${esc(s.name)}</h1>
       <span class="pill">${esc(s.role.toUpperCase())}</span>
-      <button type="button" class="secondary" id="logoutBtn" style="margin-left:auto">Log out</button>
     </div>
-    <div class="tabs">${tabs.map(([k,l])=>`<button type="button" data-tab="${k}" class="${tab===k?'active':''}">${l}</button>`).join('')}</div>
-    <div id="portalBody"></div>`;
+    <div style="height:14px"></div>
+    <div class="portal-layout">
+      <aside class="portal-sidebar" aria-label="Portal sections">
+        <div class="portal-user"><strong>${esc(s.name)}</strong><span class="pill">${esc(s.role.toUpperCase())}</span></div>
+        <nav class="portal-nav">${tabs.map(([k,l])=>`<button type="button" data-tab="${k}" class="${tab===k?'active':''}">${l}</button>`).join('')}</nav>
+        <button type="button" class="secondary portal-logout" id="logoutBtn">Log out</button>
+      </aside>
+      <div class="portal-main" id="portalBody"></div>
+    </div>`;
   $('#logoutBtn').addEventListener('click', ()=>{ setSession(null); location.hash='#/home'; });
   document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click', ()=>{ location.hash='#/portal/'+b.dataset.tab; }));
   renderPortalTab(s, tab);
@@ -311,6 +324,60 @@ function renderPortalTab(s, tab){
   if(tab==='instagram') return renderInstagramTab(s, el);
   if(tab==='info') return renderInfoTab(s, el);
   el.innerHTML='<div class="card">Unknown tab.</div>';
+}
+/* ---------- CSV export (real data only) ---------- */
+function csvEscape(v){ const s=String(v ?? ''); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
+function downloadCSV(filename, header, rows){
+  const csv=[header, ...rows].map(r=>r.map(csvEscape).join(',')).join('\r\n');
+  const blob=new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  toast('CSV downloaded: '+filename);
+}
+function exportStudentsCSV(s){
+  const list=scopedStudents(s);
+  downloadCSV('students.csv', ['Name','Age','Class','Parent Name','Parent Phone','Login PIN set','Parent PIN set'],
+    list.map(x=>[x.name, x.age||'', x.classLevel||'', x.parentName||'', x.parentPhone||'', x.pinHash?'Yes':'No', x.parentPinHash?'Yes':'No']));
+}
+function exportAttendanceCSV(s){
+  const list=scopedStudents(s); const byId={}; list.forEach(x=>byId[x.id]=x.name);
+  const rows=[];
+  Object.keys(db.attendance).sort().forEach(date=>{
+    Object.entries(db.attendance[date]).forEach(([id, status])=>{ if(byId[id]) rows.push([date, byId[id], status]); });
+  });
+  downloadCSV('attendance.csv', ['Date','Student','Status'], rows);
+}
+function exportEnquiriesCSV(){
+  downloadCSV('enquiries.csv', ['Name','Age','Phone','Course','Status','Message','Created'],
+    db.enquiries.map(e=>[e.name, e.age||'', e.phone, e.course||'', e.status, e.message||'', e.createdAt||'']));
+}
+/* Attendance Trend (last 7 days, real attendance data, CSS bars) + Students-by-Class (real counts). */
+function attendanceTrendHTML(s){
+  const students=scopedStudents(s); const ids=new Set(students.map(x=>x.id));
+  const days=[]; const d=new Date();
+  for(let i=6;i>=0;i--){ const day=new Date(d); day.setDate(d.getDate()-i); days.push(day.toISOString().slice(0,10)); }
+  const data=days.map(date=>{
+    const rec=db.attendance[date]||{};
+    let present=0, late=0, absent=0;
+    Object.entries(rec).forEach(([id,v])=>{ if(!ids.has(id)) return; if(v==='present') present++; else if(v==='late') late++; else if(v==='absent') absent++; });
+    return {date, present, late, absent};
+  });
+  const max=Math.max(1, ...data.map(x=>x.present+x.late+x.absent));
+  const any=data.some(x=>x.present+x.late+x.absent>0);
+  if(!any) return '<p class="muted">No attendance marked yet — mark attendance to see the trend here.</p>';
+  return '<div class="trend-chart" role="img" aria-label="Attendance trend, last 7 days">'+data.map(x=>{
+    const h=Math.round(((x.present+x.late+x.absent)/max)*100);
+    return `<div class="trend-col"><div class="trend-bar" style="height:${Math.max(h,6)}%" title="${esc(x.date)}: ${x.present} present, ${x.late} late, ${x.absent} absent"></div><span class="trend-num">${x.present+x.late+x.absent? x.present : ''}</span><span class="trend-day">${esc(x.date.slice(5))}</span></div>`;
+  }).join('')+'</div><p class="small muted">Present count per day (last 7 days). Hover a bar for present / late / absent.</p>';
+}
+function studentsByClassHTML(s){
+  const students=scopedStudents(s);
+  if(!students.length) return '<p class="muted">No students yet — the admin adds them in the Students tab.</p>';
+  const counts={}; students.forEach(x=>{ const k=x.classLevel||'No class'; counts[k]=(counts[k]||0)+1; });
+  const max=Math.max(1, ...Object.values(counts));
+  return Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([cls,n])=>
+    `<div class="class-row"><span class="class-name">${esc(cls)}</span><span class="class-bar"><i style="width:${Math.round(n/max*100)}%"></i></span><strong>${n}</strong></div>`
+  ).join('');
 }
 function renderDashboard(s, el){
   const students=scopedStudents(s);
@@ -347,11 +414,27 @@ function renderDashboard(s, el){
     <div style="height:14px"></div>
     <div class="card"><strong>Needs attention:</strong> open homework ${openHw} · pending fees ${pendingFees} · new enquiries ${db.enquiries.filter(e=>e.status==='New').length}</div>
     <div style="height:14px"></div>
+    <div class="grid cols2">
+      <div class="card"><h3>Attendance Trend — last 7 days</h3>${attendanceTrendHTML(s)}</div>
+      <div class="card"><h3>Students by Class</h3>${studentsByClassHTML(s)}</div>
+    </div>
+    <div style="height:14px"></div>
+    <div class="card"><h3>Export</h3><p class="muted small">Download the real data as CSV files.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="secondary" id="expStudents">Export Students CSV</button>
+        <button type="button" class="secondary" id="expAttendance">Export Attendance CSV</button>
+        ${s.role==='admin'?'<button type="button" class="secondary" id="expEnquiries">Export Enquiries CSV</button>':''}
+      </div></div>
+    <div style="height:14px"></div>
     <div class="card"><h3>Today's classes</h3>${timetablePreview()}</div>`;
+  const expS=$('#expStudents'); if(expS) expS.addEventListener('click', ()=>exportStudentsCSV(s));
+  const expA=$('#expAttendance'); if(expA) expA.addEventListener('click', ()=>exportAttendanceCSV(s));
+  const expE=$('#expEnquiries'); if(expE) expE.addEventListener('click', ()=>exportEnquiriesCSV());
 }
 function renderStudentsTab(s, el){
   const students=scopedStudents(s); const isAdmin=s.role==='admin';
-  el.innerHTML=`<div style="display:flex;gap:10px;align-items:center"><h2 style="margin:0">Students (${students.length})</h2>
+  el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Students (${students.length})</h2>
+  <button type="button" class="secondary" id="expStudentsTab">Export Students CSV</button>
   ${isAdmin?'<button type="button" id="addStudentBtn">+ Add student</button>':''}</div>
   <div style="height:10px"></div>
   <input id="stuSearch" placeholder="Search students…" aria-label="Search students">
@@ -389,6 +472,7 @@ function renderStudentsTab(s, el){
     }));
   };
   draw();
+  const expTab=$('#expStudentsTab'); if(expTab) expTab.addEventListener('click', ()=>exportStudentsCSV(s));
   $('#stuSearch').addEventListener('input', e=>draw(e.target.value));
   if(isAdmin) $('#addStudentBtn').addEventListener('click', ()=>{
     $('#stuForm').innerHTML=`<div class="card"><h3>Add student</h3>
@@ -409,11 +493,13 @@ function renderAttendanceTab(s, el){
   <div id="attList">${students.map(st=>{ const v=(db.attendance[date]||{})[st.id]||'';
     return `<div class="card" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong style="flex:1">${esc(st.name)}</strong>
     ${['present','late','absent'].map(x=>`<button type="button" data-att="${st.id}:${x}" class="${v===x?'':'secondary'}">${x}</button>`).join('')}</div>`; }).join('') || '<div class="card">No students in scope.</div>'}</div>
-  <div style="height:10px"></div><button type="button" id="attAll">Mark all present</button>`;
+  <div style="height:10px"></div><button type="button" id="attAll">Mark all present</button>
+  <button type="button" class="secondary" id="expAttendanceTab">Export Attendance CSV</button>`;
   document.querySelectorAll('[data-att]').forEach(b=>b.addEventListener('click', ()=>{
     const [id, v]=b.dataset.att.split(':'); db.attendance[date]=db.attendance[date]||{}; db.attendance[date][id]=v; saveDB(db); renderPortalTab(s,'attendance');
   }));
   $('#attAll').addEventListener('click', ()=>{ db.attendance[date]=db.attendance[date]||{}; students.forEach(st=>db.attendance[date][st.id]='present'); saveDB(db); renderPortalTab(s,'attendance'); });
+  const expAtt=$('#expAttendanceTab'); if(expAtt) expAtt.addEventListener('click', ()=>exportAttendanceCSV(s));
 }
 function renderTimetableTab(s, el){
   const isAdmin=s.role==='admin';
@@ -536,7 +622,8 @@ function renderReviewsTab(s, el){
 }
 function renderEnquiriesTab(s, el){
   if(s.role!=='admin'){ el.innerHTML='<div class="card">Enquiries are visible to the admin only.</div>'; return; }
-  el.innerHTML=`<h2>Enquiries (${db.enquiries.length})</h2>${db.enquiries.map(e=>`
+  el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Enquiries (${db.enquiries.length})</h2><button type="button" class="secondary" id="expEnquiriesTab">Export Enquiries CSV</button></div>
+  <div style="height:10px"></div>${db.enquiries.map(e=>`
     <div class="card" style="margin-bottom:10px"><strong>${esc(e.name)}</strong> · ${esc(e.phone)} · ${esc(e.course||'')} · <span class="pill">${esc(e.status)}</span>
     <p class="small muted">${esc(e.message||'')} · ${esc(e.createdAt||'')}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -544,6 +631,7 @@ function renderEnquiriesTab(s, el){
       <select data-status="${e.id}" style="width:auto">${['New','Contacted','Joined','Closed'].map(x=>`<option ${e.status===x?'selected':''}>${x}</option>`).join('')}</select>
       <button type="button" class="danger" data-edel="${e.id}">Delete</button>
     </div></div>`).join('')||'<div class="card">No enquiries yet.</div>'}`;
+  const expEnq=$('#expEnquiriesTab'); if(expEnq) expEnq.addEventListener('click', ()=>exportEnquiriesCSV());
   document.querySelectorAll('[data-status]').forEach(sel=>sel.addEventListener('change', ()=>{ const e=db.enquiries.find(x=>x.id===sel.dataset.status); if(e){ e.status=sel.value; saveDB(db); } }));
   document.querySelectorAll('[data-edel]').forEach(b=>b.addEventListener('click', ()=>{ db.enquiries=db.enquiries.filter(x=>x.id!==b.dataset.edel); saveDB(db); renderPortalTab(s,'enquiries'); }));
 }
