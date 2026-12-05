@@ -1798,7 +1798,53 @@ function initCursorFx(){
   }, {passive:true});
 }
 
+/* ---------- Animated background: twinkling dots + floating shapes ----------
+   The dot twinkle is pure CSS (body::before / body::after — two sparse dot
+   layers pulsing out of phase, like stars). This function only adds the
+   floating crescent/star shapes: 8 small gold glyphs at fixed positions,
+   drifting slowly via CSS transform/opacity animation. Capped at 8,
+   pointer-events:none, z-index:-1 (behind the content, never over text).
+   Animations pause while the tab is hidden; prefers-reduced-motion
+   skips it entirely (CSS hides the layers too). */
+let bgFxOn=false;
+function initBackgroundFx(){
+  if(bgFxOn) return;
+  try{
+    if(typeof window==='undefined' || !window.matchMedia) return;
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  }catch(e){ return; }
+  const layer=document.createElement('div');
+  layer.id='bgFloat'; layer.setAttribute('aria-hidden','true');
+  const shapes=[
+    {g:'☾',x:'6%', y:'16%', s:20, d:'12s', dl:'-2s', o:.16},
+    {g:'✦',x:'88%',y:'10%', s:12, d:'9s',  dl:'-5s', o:.18},
+    {g:'★',x:'78%',y:'60%', s:14, d:'11s', dl:'-1s', o:.12},
+    {g:'☾',x:'12%',y:'72%', s:16, d:'14s', dl:'-7s', o:.14},
+    {g:'✧',x:'45%',y:'6%',  s:11, d:'10s', dl:'-3s', o:.16},
+    {g:'✦',x:'32%',y:'86%', s:13, d:'13s', dl:'-8s', o:.12},
+    {g:'★',x:'62%',y:'30%', s:10, d:'8s',  dl:'-4s', o:.15},
+    {g:'✧',x:'93%',y:'84%', s:12, d:'15s', dl:'-6s', o:.13}
+  ];
+  shapes.forEach(function(sh){
+    const el=document.createElement('span');
+    el.className='bg-shape'; el.textContent=sh.g;
+    el.style.left=sh.x; el.style.top=sh.y;
+    el.style.fontSize=sh.s+'px';
+    el.style.setProperty('--bg-dur', sh.d);
+    el.style.setProperty('--bg-delay', sh.dl);
+    el.style.setProperty('--bg-op', sh.o);
+    layer.appendChild(el);
+  });
+  document.body.appendChild(layer);
+  bgFxOn=true;
+  // Pause the (cheap) animations while the tab is hidden.
+  document.addEventListener('visibilitychange', ()=>{
+    document.body.classList.toggle('bg-fx-paused', document.hidden);
+  });
+}
+
 /* ---------- Init ---------- */
 route();
 initCursorFx();
+initBackgroundFx();
 sbInitDone = initSupabase();
