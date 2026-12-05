@@ -4,11 +4,23 @@
   --ink:#F4F8F5; --muted:#B7CFC6; --card:rgba(255,255,255,.09); --card-border:rgba(255,255,255,.16);
   --glass:rgba(13,48,40,.55); --on-dark:#EAF6F1; --shadow:0 10px 30px rgba(0,0,0,.35);
   --radius:18px; --accent:var(--teal);
+  /* ---------- Liquid glass (Apple-style) ----------
+     Frosted translucent surfaces with a specular top edge, a soft inner
+     glow and a warm gold rim. --liquid is the layered sheen painted over
+     --glass; --liquid-edge is the inset highlight + drop shadow stack.
+     The glass itself is never animated (no motion cost, and nothing to
+     disable under prefers-reduced-motion); backdrop-filter stays on the
+     few large surfaces that already had it (topbar, cards, sidebar). */
+  --glass-hi:rgba(255,255,255,.16);
+  --glass-edge:rgba(255,255,255,.24);
+  --glass-gold:rgba(242,196,155,.28);
+  --liquid:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 42%,rgba(242,196,155,.06));
+  --liquid-edge:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.05),inset 1px 0 0 rgba(255,255,255,.07),inset -1px 0 0 rgba(255,255,255,.07),inset 0 0 28px rgba(255,255,255,.045),0 18px 40px rgba(0,0,0,.35);
 }
 [data-theme="dark"]{
   --porcelain:#081F1A; --porcelain-2:#0A2A23; --ink:#EAF6F1; --muted:#A8BFB8;
   --card:rgba(255,255,255,.06); --card-border:rgba(255,255,255,.13);
-  --glass:rgba(8,31,26,.6); --teal-soft:#143A35; --shadow:0 10px 30px rgba(0,0,0,.35);
+  --glass:rgba(8,31,26,.52); --teal-soft:#143A35; --shadow:0 10px 30px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;overflow-x:clip}
@@ -24,7 +36,7 @@ a{color:#7ED3C3}
 h1,h2,h3{line-height:1.2;margin:.2em 0 .4em}
 p{margin:.4em 0}
 button,input,select,textarea{font:inherit}
-input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--card-border);background:var(--card);color:var(--ink)}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--glass-edge);background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03)),var(--card);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 2px 10px rgba(0,0,0,.22)}
 /* DROPDOWN CONTRAST FIX — native <select> popups ignore the page dark theme
    and render on a white background, so options must be dark-on-white in ALL
    themes. Before this fix the options inherited near-white --ink text and
@@ -44,12 +56,12 @@ input[type="date"]{color-scheme:dark}
 /* Error text was dark red (#B3261E) on the dark-green background (dark-on-dark).
    Light red reads on both themes (both are deep-green here). */
 .error{color:#FFB4A8}
-button{cursor:pointer;border:0;border-radius:999px;padding:10px 18px;background:var(--teal);color:#fff;font-weight:700}
-button.secondary{background:transparent;color:var(--ink);border:1px solid var(--card-border)}
-button.terra{background:var(--terra)}
-button.danger{background:#B3261E}
+button{cursor:pointer;border:0;border-radius:999px;padding:10px 18px;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--teal);color:#fff;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(0,0,0,.22),0 6px 18px rgba(0,0,0,.32)}
+button.secondary{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03));color:var(--ink);border:1px solid var(--glass-edge);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+button.terra{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--terra)}
+button.danger{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 48%),#B3261E}
 button:disabled{opacity:.55;cursor:not-allowed}
-.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 18px;background:rgba(10,42,35,.78);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid rgba(255,255,255,.09)}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 18px;background:rgba(10,42,35,.55);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border-bottom:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.28)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--ink);text-decoration:none}
 .brand .logo{width:40px;height:40px;border-radius:12px;background:#fff;color:#0F4C46;display:grid;place-items:center;font-size:22px}
 .brand-text{display:flex;flex-direction:column;line-height:1.05}
@@ -57,8 +69,9 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .brand-name{font-family:Georgia,'Times New Roman',serif;font-size:22px;color:#fff}
 .nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center}
 .nav a{padding:8px 14px;border-radius:999px;text-decoration:none;color:#EAF6F1;font-weight:600}
-.nav a.active{background:#fff;color:#0F4C46}
-.nav a.login-pill{background:var(--peach);color:#1F2A26;font-weight:700}
+.nav a:hover{background:rgba(255,255,255,.10)}
+.nav a.active{background:linear-gradient(180deg,#fff,rgba(255,255,255,.88));color:#0F4C46;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 14px rgba(0,0,0,.28)}
+.nav a.login-pill{background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),var(--peach);color:#1F2A26;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.28)}
 /* Portal Login pill in the header's first row (separate from the nav):
    on desktop it sits at the right end of the same top row, after the nav
    links; on phones it stays in that first row next to the Theme button,
@@ -68,46 +81,46 @@ button:disabled{opacity:.55;cursor:not-allowed}
    plain class (0,1,0) and turned the pill text light teal on peach,
    nearly unreadable. The element selector raises this to 0,1,1 and,
    coming later in the file, wins. */
-a.header-login{display:inline-flex;align-items:center;flex:0 0 auto;padding:8px 14px;border-radius:999px;background:var(--peach);color:#1F2A26;font-weight:700;text-decoration:none;white-space:nowrap}
+a.header-login{display:inline-flex;align-items:center;flex:0 0 auto;padding:8px 14px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),var(--peach);color:#1F2A26;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.28)}
 .header-login.active{box-shadow:0 0 0 2px #fff inset}
 .theme-btn{margin-left:6px}
 .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 32px}
-.hero{border-radius:0;padding:56px 26px 48px;background:transparent;color:#fff;box-shadow:none;text-align:center}
+.hero{border-radius:0;padding:56px 26px 48px;background:radial-gradient(640px 320px at 50% 0%,rgba(242,196,155,.13),rgba(242,196,155,0) 70%),radial-gradient(480px 260px at 50% 100%,rgba(255,255,255,.06),rgba(255,255,255,0) 70%);color:#fff;box-shadow:none;text-align:center}
 .hero .bismillah{font-family:Georgia,'Times New Roman',serif;font-size:clamp(22px,3.4vw,30px);color:#D8E8DC;margin-bottom:20px}
 .hero h1,.hero-title{font-family:Georgia,'Times New Roman',serif;font-weight:600;font-size:clamp(48px,9vw,84px);margin:.1em 0 .05em;background:linear-gradient(92deg,#CDE8D8 10%,#F2E3C8 55%,#F2C49B 95%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 .hero-motto{letter-spacing:.45em;font-weight:700;color:#E8D9B8;font-size:15px;margin:.4em 0 1em}
 .hero-sub{color:#EAF6F1;max-width:640px;margin:0 auto}
 .hero-teacher{color:#C9D8CE;margin-top:14px}
 .hero .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px;justify-content:center}
-.hero .btn-light{background:#fff;color:#0F4C46}
-.hero .btn-ghost{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.45)}
-.btn-peach{background:var(--peach)!important;color:#1F2A26}
-.btn-glass{background:rgba(255,255,255,.12)!important;color:#fff!important;border:1px solid rgba(255,255,255,.45)}
-.badge{display:inline-block;padding:7px 16px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);color:#F2C49B;font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+.hero .btn-light{background:linear-gradient(180deg,#fff,rgba(255,255,255,.9));color:#0F4C46;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 6px 18px rgba(0,0,0,.3)}
+.hero .btn-ghost{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.btn-peach{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 55%),var(--peach)!important;color:#1F2A26;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 18px rgba(0,0,0,.3)}
+.btn-glass{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06))!important;color:#fff!important;border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.badge{display:inline-block;padding:7px 16px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3);color:#F2C49B;font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 .grid{display:grid;gap:14px}
 .grid.cols2{grid-template-columns:repeat(2,1fr)}
 .grid.cols3{grid-template-columns:repeat(3,1fr)}
 .grid.cols4{grid-template-columns:repeat(4,1fr)}
-.card{background:var(--glass);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border:1px solid var(--card-border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.card{background:var(--liquid),var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glass-edge);border-radius:var(--radius);padding:18px;box-shadow:var(--liquid-edge)}
 .card h3{margin-top:0}
 .muted{color:var(--muted)}
 .small{font-size:13px}
 .stat-num{font-size:34px;font-weight:800;line-height:1}
-.pill{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);color:#BFE9DC;font-weight:700;font-size:12px}
+.pill{display:inline-block;padding:4px 10px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.18);color:#BFE9DC;font-weight:700;font-size:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
 [data-theme="dark"] .pill{color:#8FE3D2}
 .pill.warn{background:rgba(217,138,86,.28);color:#F2C49B}
 .pill.ok{background:rgba(120,200,160,.22);color:#9FE8C8}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--card-border);vertical-align:top}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-.tabs button{background:var(--card);color:var(--ink);border:1px solid var(--card-border)}
-.tabs button.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+.tabs button{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--card);color:var(--ink);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.tabs button.active{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--teal);color:#fff;border-color:var(--teal);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 /* Admission phone field: the chosen country's dial code (+91, +971, …)
    sits in a fixed pill next to the number input, and updates when the
    Country dropdown changes. */
 .phone-row{display:flex;gap:8px;align-items:stretch}
-.phone-row .phone-code{display:grid;place-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--card-border);background:var(--card);color:var(--ink);font-weight:700;white-space:nowrap}
+.phone-row .phone-code{display:grid;place-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--glass-edge);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--card);color:var(--ink);font-weight:700;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
 .phone-row input{flex:1;min-width:0}
 label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
 .checkbox-row{display:flex;gap:10px;align-items:flex-start;margin:12px 0}
@@ -121,12 +134,12 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
    cards, learning pathway, FAQ accordions, hadith band. */
 .section-label{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#F2C49B;font-weight:700;margin:0 0 4px}
 .trust-strip{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.trust-strip span{background:var(--glass);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border:1px solid var(--card-border);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:var(--shadow)}
+.trust-strip span{background:var(--liquid),var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glass-edge);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:var(--liquid-edge)}
 .programme{display:flex;gap:12px;align-items:flex-start}
 .programme-icon{font-size:22px;line-height:1.2;flex:0 0 auto}
 .programme p{margin:.2em 0 0}
 .pathway{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.pathway li{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--card-border);border-radius:12px;padding:10px 14px}
+.pathway li{display:flex;gap:10px;align-items:center;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--card);border:1px solid var(--glass-edge);border-radius:12px;padding:10px 14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
 .step-num{font-size:12px;font-weight:700;color:#F2C49B;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
 .faq{border-bottom:1px solid var(--card-border);padding:6px 0}
 .faq summary{cursor:pointer;font-weight:700;padding:6px 0}
@@ -140,25 +153,25 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
    of pills, like the site's own tab buttons; no sidebar, nothing copied
    from the reference. */
 .course-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
-.filter-btn{background:var(--card);color:var(--ink);border:1px solid var(--card-border)}
-.filter-btn:hover{background:var(--card)}
-.filter-btn.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+.filter-btn{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--card);color:var(--ink);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.filter-btn:hover{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)),var(--card)}
+.filter-btn.active{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--teal);color:#fff;border-color:var(--teal);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
 .course-grid{align-items:start}
 .course-card{display:flex;flex-direction:column;gap:2px}
 .course-card h3{margin:.3em 0 .2em}
 .course-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .course-tag{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#7ED3C3;font-weight:700}
-.enrol-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(120,200,160,.22);color:#9FE8C8;font-weight:700;font-size:12px;white-space:nowrap}
+.enrol-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(120,200,160,.22);border:1px solid rgba(255,255,255,.14);color:#9FE8C8;font-weight:700;font-size:12px;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
 .course-icon{font-size:26px;line-height:1.2}
 .course-card a{margin-top:auto;padding-top:10px}
 @media(max-width:760px){
   .course-filters{gap:6px}
 }
-.hadith-band{text-align:center;border-radius:var(--radius);padding:26px 20px;background:linear-gradient(135deg,rgba(185,106,59,.35),rgba(15,76,70,.55));border:1px solid var(--card-border)}
+.hadith-band{text-align:center;border-radius:var(--radius);padding:26px 20px;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 40%),linear-gradient(135deg,rgba(185,106,59,.35),rgba(15,76,70,.55));border:1px solid var(--glass-edge);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 18px 40px rgba(0,0,0,.35)}
 .hadith-band p{margin:.2em 0}
 .hadith-band p:first-child{font-family:Georgia,'Times New Roman',serif;font-size:clamp(18px,3vw,24px)}
-.review-shot{width:100%;border-radius:12px;border:1px solid var(--card-border);margin-top:8px}
-.card.banner{border-color:rgba(242,196,155,.6);background:rgba(185,106,59,.18)}
+.review-shot{width:100%;border-radius:12px;border:1px solid var(--glass-edge);margin-top:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 24px rgba(0,0,0,.3)}
+.card.banner{border-color:rgba(242,196,155,.6);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(185,106,59,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 18px 40px rgba(0,0,0,.35)}
 .card.overdue{border-color:rgba(224,120,86,.75)}
 .trend-bar.good{background:linear-gradient(180deg,#2E8B6A,#0F4C46)}
 .trend-bar.mid{background:linear-gradient(180deg,#D9A441,#B96A3B)}
@@ -167,11 +180,11 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
   .trust-strip{justify-content:flex-start}
   .trust-strip span{font-size:12px;padding:7px 11px}
 }
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:#14211F;color:#fff;padding:10px 16px;border-radius:999px;z-index:50;box-shadow:var(--shadow)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05)),rgba(20,33,31,.85);color:#fff;padding:10px 16px;border-radius:999px;z-index:50;border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),var(--shadow)}
 .hidden{display:none!important}
 .stars{color:#E8B07D;letter-spacing:2px}
-.progress-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden}
-.progress-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--terra))}
+.progress-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.progress-bar i{display:block;height:100%;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 45%),linear-gradient(90deg,var(--teal),var(--terra))}
 /* ---------- Mobile (phone) fixes ----------
    Desktop look is untouched — everything below is max-width only.
    Fixes the issues seen on the user's 720px phone screenshot:
@@ -247,12 +260,12 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
    logged-in portal. On phones the sidebar becomes a horizontal scroll
    row at the top of the portal content (never a bottom bar). */
 .portal-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}
-.portal-sidebar{position:sticky;top:76px;background:var(--glass);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border:1px solid var(--card-border);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+.portal-sidebar{position:sticky;top:76px;background:var(--liquid),var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glass-edge);border-radius:var(--radius);padding:14px;box-shadow:var(--liquid-edge)}
 .portal-user{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:4px 4px 12px;border-bottom:1px solid var(--card-border);margin-bottom:12px}
 .portal-nav{display:flex;flex-direction:column;gap:4px}
 .portal-nav button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:1px solid transparent;border-radius:12px;padding:9px 12px;font-weight:600}
-.portal-nav button:hover{background:var(--card)}
-.portal-nav button.active{background:var(--teal);color:#fff}
+.portal-nav button:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
+.portal-nav button.active{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--teal);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
 /* New-enquiry notification badge on the Enquiries sidebar button:
    small terracotta-red pill in the site's glass look; on the active
    (teal) button it flips to white with dark red text so it stays readable. */
@@ -263,15 +276,15 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
 /* Attendance Trend — plain CSS bars from real attendance data */
 .trend-chart{display:flex;align-items:flex-end;gap:10px;height:140px;padding-top:8px}
 .trend-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
-.trend-bar{width:100%;max-width:34px;border-radius:8px 8px 0 0;background:linear-gradient(180deg,var(--teal-2),var(--teal))}
+.trend-bar{width:100%;max-width:34px;border-radius:8px 8px 0 0;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,0) 30%),linear-gradient(180deg,var(--teal-2),var(--teal));box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
 .trend-num{font-size:12px;font-weight:700;color:var(--ink)}
 .trend-day{font-size:11px;color:var(--muted)}
 /* Students by Class — counts per class from real data */
 .class-row{display:grid;grid-template-columns:minmax(0,1fr) 1fr 28px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--card-border)}
 .class-row:last-child{border-bottom:0}
 .class-name{overflow-wrap:break-word}
-.class-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden}
-.class-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--terra))}
+.class-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.class-bar i{display:block;height:100%;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 45%),linear-gradient(90deg,var(--teal),var(--terra))}
 @media(max-width:760px){
   /* BUG (found by rendered test at 360–414px): the single-column track was
      plain `1fr` = minmax(auto,1fr), so the track could not shrink below the
