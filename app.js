@@ -1801,11 +1801,12 @@ function initCursorFx(){
 /* ---------- Animated background: twinkling dots + floating shapes ----------
    The dot twinkle is pure CSS (body::before / body::after — two sparse dot
    layers pulsing out of phase, like stars). This function only adds the
-   floating crescent/star shapes: 8 small gold glyphs at fixed positions,
-   drifting slowly via CSS transform/opacity animation. Capped at 8,
-   pointer-events:none, z-index:-1 (behind the content, never over text).
-   Animations pause while the tab is hidden; prefers-reduced-motion
-   skips it entirely (CSS hides the layers too). */
+   floating crescent/star shapes: 20 small gold glyphs at spread-out
+   positions, drifting slowly and twinkling gently (each has its own
+   staggered twinkle duration/delay) via CSS transform/opacity animation.
+   Capped at 20, pointer-events:none, z-index:-1 (behind the content,
+   never over text). Animations pause while the tab is hidden;
+   prefers-reduced-motion skips it entirely (CSS hides the layers too). */
 let bgFxOn=false;
 function initBackgroundFx(){
   if(bgFxOn) return;
@@ -1816,14 +1817,26 @@ function initBackgroundFx(){
   const layer=document.createElement('div');
   layer.id='bgFloat'; layer.setAttribute('aria-hidden','true');
   const shapes=[
-    {g:'☾',x:'6%', y:'16%', s:20, d:'12s', dl:'-2s', o:.16},
-    {g:'✦',x:'88%',y:'10%', s:12, d:'9s',  dl:'-5s', o:.18},
-    {g:'★',x:'78%',y:'60%', s:14, d:'11s', dl:'-1s', o:.12},
-    {g:'☾',x:'12%',y:'72%', s:16, d:'14s', dl:'-7s', o:.14},
-    {g:'✧',x:'45%',y:'6%',  s:11, d:'10s', dl:'-3s', o:.16},
-    {g:'✦',x:'32%',y:'86%', s:13, d:'13s', dl:'-8s', o:.12},
-    {g:'★',x:'62%',y:'30%', s:10, d:'8s',  dl:'-4s', o:.15},
-    {g:'✧',x:'93%',y:'84%', s:12, d:'15s', dl:'-6s', o:.13}
+    {g:'☾',x:'6%', y:'16%', s:20, d:'12s', dl:'-2s',  o:.16, tw:'3.2s', twd:'-1s'},
+    {g:'✦',x:'88%',y:'10%', s:12, d:'9s',  dl:'-5s',  o:.18, tw:'2.6s', twd:'-0.5s'},
+    {g:'★',x:'78%',y:'60%', s:14, d:'11s', dl:'-1s',  o:.12, tw:'4.1s', twd:'-2s'},
+    {g:'☾',x:'12%',y:'72%', s:16, d:'14s', dl:'-7s',  o:.14, tw:'3.8s', twd:'-1.2s'},
+    {g:'✧',x:'45%',y:'6%',  s:11, d:'10s', dl:'-3s',  o:.16, tw:'2.9s', twd:'-0.8s'},
+    {g:'✦',x:'32%',y:'86%', s:13, d:'13s', dl:'-8s',  o:.12, tw:'4.5s', twd:'-2.5s'},
+    {g:'★',x:'62%',y:'30%', s:10, d:'8s',  dl:'-4s',  o:.15, tw:'2.4s', twd:'-1.5s'},
+    {g:'✧',x:'93%',y:'84%', s:12, d:'15s', dl:'-6s',  o:.13, tw:'3.5s', twd:'-0.3s'},
+    {g:'☾',x:'25%',y:'38%', s:18, d:'12s', dl:'-9s',  o:.13, tw:'4.8s', twd:'-3s'},
+    {g:'✦',x:'55%',y:'78%', s:11, d:'10s', dl:'-2s',  o:.17, tw:'2.8s', twd:'-1.8s'},
+    {g:'★',x:'3%', y:'45%', s:13, d:'13s', dl:'-11s', o:.14, tw:'3.1s', twd:'-0.6s'},
+    {g:'✧',x:'70%',y:'18%', s:10, d:'9s',  dl:'-6s',  o:.16, tw:'2.2s', twd:'-2.2s'},
+    {g:'☾',x:'82%',y:'42%', s:15, d:'11s', dl:'-3s',  o:.12, tw:'4.2s', twd:'-1.1s'},
+    {g:'✦',x:'18%',y:'55%', s:12, d:'14s', dl:'-10s', o:.15, tw:'3.6s', twd:'-2.8s'},
+    {g:'★',x:'40%',y:'92%', s:14, d:'8s',  dl:'-5s',  o:.13, tw:'2.7s', twd:'-0.9s'},
+    {g:'✧',x:'95%',y:'30%', s:11, d:'12s', dl:'-1s',  o:.17, tw:'4.9s', twd:'-3.4s'},
+    {g:'☾',x:'50%',y:'48%', s:22, d:'15s', dl:'-12s', o:.11, tw:'3.3s', twd:'-1.4s'},
+    {g:'✦',x:'68%',y:'90%', s:12, d:'10s', dl:'-7s',  o:.14, tw:'2.5s', twd:'-2.1s'},
+    {g:'★',x:'22%',y:'24%', s:10, d:'9s',  dl:'-4s',  o:.16, tw:'4.4s', twd:'-0.4s'},
+    {g:'✧',x:'36%',y:'68%', s:13, d:'13s', dl:'-9s',  o:.12, tw:'3.0s', twd:'-1.7s'}
   ];
   shapes.forEach(function(sh){
     const el=document.createElement('span');
@@ -1833,6 +1846,8 @@ function initBackgroundFx(){
     el.style.setProperty('--bg-dur', sh.d);
     el.style.setProperty('--bg-delay', sh.dl);
     el.style.setProperty('--bg-op', sh.o);
+    el.style.setProperty('--bg-tw', sh.tw);
+    el.style.setProperty('--bg-twd', sh.twd);
     layer.appendChild(el);
   });
   document.body.appendChild(layer);

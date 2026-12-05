@@ -332,8 +332,10 @@ tr.ramadan-today td{border-bottom-color:rgba(242,196,155,.45)}
    extra sparse dot layers pulse gently out of phase, like twinkling stars,
    and a few small gold crescents/stars drift slowly behind the content
    (#bgFloat, built by initBackgroundFx in app.js). Everything is
-   opacity/transform only, the floating shapes are capped at 8, and the
-   layers sit at z-index:-1 so they never cover text or cards. Disabled
+   opacity/transform only, the floating shapes are capped at 20, and the
+   layers sit at z-index:-1 so they never cover text or cards. Each shape
+   also twinkles gently (bgTwinkle, its own staggered duration/delay) so
+   the sky feels alive — light and slow, never a strobe. Disabled
    under prefers-reduced-motion; paused while the tab is hidden. */
 body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background-repeat:repeat}
 body::before{background-image:radial-gradient(rgba(255,255,255,.5) 1px,transparent 1.5px);background-size:104px 104px;animation:bgTwinkleA 5.5s ease-in-out infinite alternate}
@@ -341,10 +343,15 @@ body::after{background-image:radial-gradient(rgba(232,196,124,.55) 1.2px,transpa
 @keyframes bgTwinkleA{from{opacity:.15}to{opacity:.75}}
 @keyframes bgTwinkleB{from{opacity:.7}to{opacity:.12}}
 #bgFloat{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
-.bg-shape{position:absolute;color:#E8C47C;line-height:1;animation:bgFloat var(--bg-dur,12s) ease-in-out var(--bg-delay,0s) infinite alternate;will-change:transform,opacity}
+.bg-shape{position:absolute;color:#E8C47C;line-height:1;animation:bgFloat var(--bg-dur,12s) ease-in-out var(--bg-delay,0s) infinite alternate,bgTwinkle var(--bg-tw,3.5s) ease-in-out var(--bg-twd,0s) infinite;will-change:transform,opacity}
 @keyframes bgFloat{
-  from{opacity:var(--bg-op,.15);transform:translate3d(0,0,0) rotate(-4deg)}
-  to{opacity:calc(var(--bg-op,.15)*.55);transform:translate3d(0,-18px,0) rotate(6deg)}
+  from{transform:translate3d(0,0,0) rotate(-4deg)}
+  to{transform:translate3d(0,-18px,0) rotate(6deg)}
+}
+@keyframes bgTwinkle{
+  from{opacity:var(--bg-op,.15)}
+  50%{opacity:calc(var(--bg-op,.15)*.35)}
+  to{opacity:var(--bg-op,.15)}
 }
 body.bg-fx-paused::before,body.bg-fx-paused::after,body.bg-fx-paused .bg-shape{animation-play-state:paused}
 @media (prefers-reduced-motion: reduce){
