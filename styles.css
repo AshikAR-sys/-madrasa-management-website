@@ -126,6 +126,29 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
 .faq{border-bottom:1px solid var(--card-border);padding:6px 0}
 .faq summary{cursor:pointer;font-weight:700;padding:6px 0}
 .faq p{margin:.3em 0 .6em}
+/* ---------- Courses page ----------
+   Only the IDEA is taken from the reference screenshot the user sent
+   (course cards with real titles and real details, so the site reads
+   like a real madrasa, not AI-made). The layout, colours, header and
+   card style are Noor Madrasa's own — dark deep-green glass, same fonts,
+   same .card look as the rest of the site. Filters are a horizontal row
+   of pills, like the site's own tab buttons; no sidebar, nothing copied
+   from the reference. */
+.course-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.filter-btn{background:var(--card);color:var(--ink);border:1px solid var(--card-border)}
+.filter-btn:hover{background:var(--card)}
+.filter-btn.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+.course-grid{align-items:start}
+.course-card{display:flex;flex-direction:column;gap:2px}
+.course-card h3{margin:.3em 0 .2em}
+.course-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.course-tag{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#7ED3C3;font-weight:700}
+.enrol-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(120,200,160,.22);color:#9FE8C8;font-weight:700;font-size:12px;white-space:nowrap}
+.course-icon{font-size:26px;line-height:1.2}
+.course-card a{margin-top:auto;padding-top:10px}
+@media(max-width:760px){
+  .course-filters{gap:6px}
+}
 .hadith-band{text-align:center;border-radius:var(--radius);padding:26px 20px;background:linear-gradient(135deg,rgba(185,106,59,.35),rgba(15,76,70,.55));border:1px solid var(--card-border)}
 .hadith-band p{margin:.2em 0}
 .hadith-band p:first-child{font-family:Georgia,'Times New Roman',serif;font-size:clamp(18px,3vw,24px)}

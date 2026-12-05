@@ -125,7 +125,7 @@ function tutorByName(n){ return db.tutors.find(t=>t.name.toLowerCase()===String(
    in the header's first row (see index.html #headerLogin) so it is always
    visible on phones without swiping. On desktop it sits at the right end
    of the same top row, exactly as before. */
-const TOP_NAV_PAGES=[['home','Home'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
+const TOP_NAV_PAGES=[['home','Home'],['courses','Courses'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
 function renderNav(){
   const cur=(location.hash||'#/home').replace('#/','').split('/')[0];
   const topHtml=TOP_NAV_PAGES.map(([k,label])=>{
@@ -156,6 +156,7 @@ function route(){
   if(page==='login') return renderLogin();
   if(page==='portal') return renderPortal(s);
   if(page==='home') return renderHome();
+  if(page==='courses') return renderCourses();
   if(page==='reviews') return renderReviews();
   if(page==='admission') return renderAdmission();
   if(page==='instagram') return renderInstagram();
@@ -200,6 +201,52 @@ const FAQ=[
   ['How will I know my child’s progress?','Every student gets a personal login on this website to see their own attendance and class timetable. Reviews and announcements are also posted on Instagram.'],
   ['Which level should my child start in?','Don’t worry about choosing — after your enquiry, a short friendly assessment places your child at the right level, from complete Beginners to Hifz and Advanced.']
 ];
+/* ---------- Courses page ----------
+   One detailed card per real subject the madrasa teaches. Every description
+   is the verbatim programme text from the Muse artifact; timings, format
+   and teacher are the madrasa's own. No invented fees, start dates or
+   durations: the ONLY fee known is the Tajweed with Tilawah Correction
+   Class (₹400, Jan–Feb 2-month group class), shown on the Tajweed card
+   only — every other card says "Fee on enquiry". */
+const COURSES=[
+  {icon:'📖', name:'Qur’an (Nazra)', tag:'QUR’AN & READING', group:'levels', level:'Levels 1–4', who:'Children who can read Arabic letters and want to read the Qur’an fluently', desc:PROGRAMMES[0][2], note:'Small batches — every recitation is heard and corrected in class.', fee:'Fee on enquiry'},
+  {icon:'🎙️', name:'Tajweed with Tilawah Correction', tag:'TAJWEED', group:'levels', level:'Levels 1–4', who:'Students who can read the Qur’an and want to recite it beautifully and correctly', desc:PROGRAMMES[1][2], note:'1-to-1 tilawah correction in every class — your recitation is heard, not just listened to.', fee:'₹400 · Jan–Feb group class'},
+  {icon:'🧠', name:'Hifz', tag:'MEMORISATION', group:'hifz', level:'Hifz', who:'Students ready to memorise the Qur’an, with steady daily revision', desc:PROGRAMMES[2][2], note:'Daily sabaq, sabqi and manzil — with a teacher who tracks what stays.', fee:'Fee on enquiry'},
+  {icon:'🔤', name:'Arabic', tag:'ARABIC LANGUAGE', group:'beginners', level:'Beginners', who:'Complete beginners — children starting Arabic from the very first letter', desc:PROGRAMMES[3][2], note:'Child-friendly, step by step — no child is rushed.', fee:'Fee on enquiry'},
+  {icon:'🌙', name:'Islamic Studies', tag:'ISLAMIC STUDIES', group:'levels', level:'Levels 1–4', who:'Children learning the essentials of their Deen alongside Qur’an', desc:PROGRAMMES[4][2], note:'Explained simply, in Tamil, with examples children understand.', fee:'Fee on enquiry'},
+  {icon:'🤲', name:'Duas & Akhlaq', tag:'DUAS & MANNERS', group:'beginners', level:'Beginners', who:'Every child — daily duas and good manners, from day one', desc:PROGRAMMES[5][2], note:'Duas memorised with meaning, manners practised every day.', fee:'Fee on enquiry'},
+  {icon:'🕌', name:'Seerah', tag:'SEERAH', group:'levels', level:'Levels 1–4', who:'Children who love stories — the life of the Prophet ﷺ, told with love', desc:PROGRAMMES[6][2], note:'Stories that build love, courage and good character.', fee:'Fee on enquiry'},
+  {icon:'⚖️', name:'Fiqh', tag:'FIQH', group:'advanced', level:'Level 4 & Advanced', who:'Older students ready for the practical rulings of daily worship', desc:PROGRAMMES[7][2], note:'What to do, and why — wudu, salah and daily worship.', fee:'Fee on enquiry'}
+];
+const COURSE_FILTERS=[['all','All Courses'],['beginners','Beginners'],['levels','Levels 1–4'],['hifz','Hifz'],['advanced','Advanced']];
+let courseFilter='all';
+function courseCard(c){
+  return `<article class="card course-card">
+    <div class="course-top"><span class="course-tag">${esc(c.tag)}</span><span class="enrol-badge">● Enrolling now</span></div>
+    <div class="course-icon">${c.icon}</div>
+    <h3>${esc(c.name)}</h3>
+    <p class="muted">${esc(c.desc)}</p>
+    <p><strong>Who it is for:</strong> ${esc(c.who)}</p>
+    <p class="small muted">${esc(c.note)}</p>
+    <p><span class="pill">${esc(c.level)}</span> <span class="pill">Online &amp; In-Person</span></p>
+    <p class="small">🕐 Mon–Sat • 4:30 PM – 7:30 PM <span class="muted">(batch differs by level)</span><br>👩‍🏫 Teacher: Nilofar Mustaq<br>💰 ${esc(c.fee)}</p>
+    <a href="#/admission"><button type="button">Apply for Admission →</button></a>
+  </article>`;
+}
+function renderCourses(){
+  const list=courseFilter==='all'?COURSES:COURSES.filter(c=>c.group===courseFilter);
+  const count=g=>g==='all'?COURSES.length:COURSES.filter(c=>c.group===g).length;
+  $('#app').innerHTML=`
+  <h1 style="margin-bottom:4px">All Courses</h1>
+  <p class="muted">${COURSES.length} courses · Teacher: Nilofar Mustaq · @_nilofar.mustaq_</p>
+  <p class="muted">Every child is placed at the right level after a friendly assessment — no child is rushed, no child is held back. Small batches: every recitation is heard and corrected.</p>
+  <div class="course-filters" aria-label="Filter courses">
+      <span class="section-label">Filter by level</span>
+      ${COURSE_FILTERS.map(([g,label])=>`<button type="button" data-filter="${g}" class="filter-btn ${courseFilter===g?'active':''}">${label} <span class="muted">(${count(g)})</span></button>`).join('')}
+    </div>
+    <div class="grid cols2 course-grid">${list.map(courseCard).join('')||'<p class="muted">No courses in this level yet.</p>'}</div>`;
+  document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click', ()=>{ courseFilter=b.dataset.filter; renderCourses(); }));
+}
 function renderHome(){
   const s=db.settings;
   const featured=db.testimonials.filter(t=>t.published).slice(0,3);
@@ -229,7 +276,8 @@ function renderHome(){
   </div>
   <div style="height:14px"></div>
   <div class="card"><p class="section-label">Programmes</p><h2 style="margin-top:0">Everything your child will learn</h2><p class="muted">A complete, structured curriculum — from the first letter of the alphabet to confident, beautiful recitation.</p>
-  <div class="grid cols2">${PROGRAMMES.map(([icon,name,desc])=>`<div class="programme"><div class="programme-icon">${icon}</div><div><strong>${name}</strong><p class="muted small">${desc}</p></div></div>`).join('')}</div></div>
+  <div class="grid cols2">${PROGRAMMES.map(([icon,name,desc])=>`<div class="programme"><div class="programme-icon">${icon}</div><div><strong>${name}</strong><p class="muted small">${desc}</p></div></div>`).join('')}</div>
+  <p><a href="#/courses">See all courses →</a></p></div>
   <div style="height:14px"></div>
   <div class="card"><p class="section-label">The Journey</p><h2 style="margin-top:0">One clear path, level by level</h2>
   <ol class="pathway">${PATHWAY.map((p,i)=>`<li><span class="step-num">Step ${i+1}</span> ${p}</li>`).join('')}</ol>
