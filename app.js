@@ -100,6 +100,7 @@ function enquiryPhone(e){
 let SB=null, sbReady=false, sbFirstPull=true, sbSyncTimer=null, sbPollTimer=null, sbLastError='', sbApplyingRemote=false, sbRemoteIds={};
 let sbQuestionsMissing=false; // true while the live Supabase has no 'questions' table yet (see sbPullRemote/sbPush)
 let sbMarksMissing=false; // true while the live Supabase has no 'marks' table yet (same pattern as questions)
+let sbLeaveMissing=false; // true while the live Supabase has no 'leave_requests' table yet (same pattern as questions/marks)
 let sbPushing=false, sbPushQueued=false, sbPendingPush=false;
 /* Retry interval for a failed first pull (30s in production). The
    harness may override it via window.__SB_RETRY_MS__. */
@@ -153,6 +154,10 @@ function defaultDB(){
     // only real marks added in the portal. Synced via the Supabase
     // 'marks' table (created separately).
     marks:[],
+    // Leave requests from students and parents. No seed rows — only
+    // real requests made in the portal. Synced via the Supabase
+    // 'leave_requests' table (created separately).
+    leaveRequests:[],
     enquiries:[
       // Real record from the Muse artifact (verified 2026-12-05).
       {id:'seed-enq-1', name:'rasool', parentName:'ashik', age:'', phone:'9080117538', country:'India', dialCode:'91', course:'Arabic', message:'nil', status:'Contacted', guardianConsent:0, createdAt:''}
@@ -165,7 +170,12 @@ function defaultDB(){
     ]
   };
 }
-function loadDB(){ try{ const raw=localStorage.getItem(DB_KEY); if(raw) return JSON.parse(raw); }catch(e){} const db=defaultDB(); saveDB(db); return db; }
+/* A device whose localStorage was saved by an older build may lack a
+   collection added later (questions, marks, leaveRequests). Fill any
+   missing top-level key from the defaults so db[k] is never undefined
+   for a synced collection — otherwise db.questions.push() (or the
+   sync's db[k].map) throws before the first cloud pull lands. */
+function loadDB(){ try{ const raw=localStorage.getItem(DB_KEY); if(raw){ const d=JSON.parse(raw); const def=defaultDB(); for(const k of Object.keys(def)){ if(d[k]===undefined) d[k]=def[k]; } return d; } }catch(e){} const db=defaultDB(); saveDB(db); return db; }
 function saveDB(db){ try{ localStorage.setItem(DB_KEY, JSON.stringify(db)); }catch(e){} if(!sbApplyingRemote) scheduleSync(); }
 let db = loadDB();
 // Older saved data may lack newer collections — fill them in, keep the rest.
@@ -277,7 +287,7 @@ function tutorByName(n){ return db.tutors.find(t=>t.name.toLowerCase()===String(
    onto a second line at 1280px. Portal Login is NOT in the menu — it is
    a separate peach pill in the header's first row, top right
    (see index.html #headerLogin), always visible on phones and desktop. */
-const TOP_NAV_PAGES=[['home','Home'],['portal','Dashboard'],['login-student','Student Login'],['courses','Courses'],['ramadan','Ramadan'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
+const TOP_NAV_PAGES=[['home','Home'],['portal','Dashboard'],['login-student','Student Login'],['courses','Courses'],['ramadan','Ramadan'],['prayer','Prayer Timings'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
 function renderNav(){
   setMenu(false); /* navigating always closes the menu */
   const cur=(location.hash||'#/home').replace('#/','').split('?')[0].split('/')[0];
@@ -390,6 +400,7 @@ function route(){
   if(page==='home') return renderHome();
   if(page==='courses') return renderCourses();
   if(page==='ramadan') return renderRamadan();
+  if(page==='prayer') return renderPrayer();
   if(page==='reviews') return renderReviews();
   if(page==='admission') return renderAdmission();
   if(page==='instagram') return renderInstagram();
@@ -609,6 +620,156 @@ function renderRamadan(now){
     }, 1000);
   }
 }
+/* ---------- Prayer timings + Dua of the day ----------
+   Timings come from the FREE Aladhan API (no key needed) for the
+   region the visitor picks (country + city). Default: Trichy, India.
+   The region is remembered per device (localStorage) and the last
+   timings for that region + date are cached, so repeat visits are
+   instant and a failed fetch still shows the saved timings with a
+   note. Times are NEVER invented — only what the API returned (or
+   its cached copy) is shown; a bad city shows a clear error.
+   Dua of the day rotates by day-of-year through a built-in list of
+   well-known authentic duas (Arabic + transliteration + meaning). */
+const PRAYER_REGION_KEY='noor_prayer_region_v1';
+const PRAYER_CACHE_KEY='noor_prayer_cache_v1';
+const PRAYER_TIMES=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'];
+const DUAS=[
+  {title:'Dua for Knowledge', arabic:'رَّبِّ زِدْنِي عِلْمًا', translit:"Rabbi zidnī 'ilmā", meaning:'“My Lord, increase me in knowledge.”', source:'Qur’an 20:114'},
+  {title:'Dua for Parents', arabic:'رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا', translit:"Rabbi irhamhumā kamā rabbayānī saghīrā", meaning:'“My Lord, have mercy upon them as they brought me up when I was small.”', source:'Qur’an 17:24'},
+  {title:'Dua for Good in Both Worlds', arabic:'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', translit:"Rabbanā ātinā fid-dunyā hasanatan wa fil-ākhirati hasanatan wa qinā 'adhāban-nār", meaning:'“Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.”', source:'Qur’an 2:201'},
+  {title:'Dua for Forgiveness', arabic:'رَبَّنَا ظَلَمْنَا أَنفُسَنَا وَإِن لَّمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ', translit:"Rabbanā zalamnā anfusanā wa in lam taghfir lanā wa tarhamnā lanakūnanna minal-khāsirīn", meaning:'“Our Lord, we have wronged ourselves, and if You do not forgive us and have mercy upon us, we will surely be among the losers.”', source:'Qur’an 7:23'},
+  {title:'Dua When Leaving Home', arabic:'بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ، لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', translit:"Bismillāhi tawakkaltu 'alallāh, lā hawla wa lā quwwata illā billāh", meaning:'“In the name of Allah, I place my trust in Allah; there is no power and no strength except with Allah.”', source:'Sunan Abi Dawud 5095'},
+  {title:'Dua Before Eating', arabic:'بِسْمِ اللَّهِ وَعَلَى بَرَكَةِ اللَّهِ', translit:"Bismillāhi wa 'alā barakatillāh", meaning:'“In the name of Allah and upon the blessings of Allah.”', source:'Sunan Abi Dawud 3767'},
+  {title:'Dua for Beneficial Knowledge', arabic:'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا', translit:"Allāhumma innī as'aluka 'ilman nāfi'an, wa rizqan tayyiban, wa 'amalan mutaqabbalā", meaning:'“O Allah, I ask You for beneficial knowledge, good provision, and accepted deeds.”', source:'Sunan Ibn Majah 925'}
+];
+function duaOfTheDay(d){
+  const dt=d||new Date();
+  const start=new Date(dt.getFullYear(),0,0);
+  const doy=Math.floor((dt-start)/86400000);
+  return DUAS[doy % DUAS.length];
+}
+function duaCardHTML(d){
+  return `<div class="card dua-card"><p class="section-label" style="margin-top:0">🤲 Dua of the Day — ${esc(d.title)}</p>
+  <p class="dua-arabic" lang="ar" dir="rtl">${esc(d.arabic)}</p>
+  <p><em>${esc(d.translit)}</em></p>
+  <p class="muted">${esc(d.meaning)}</p>
+  <p class="small muted">Source: ${esc(d.source)}</p></div>`;
+}
+function getPrayerRegion(){
+  try{ const raw=localStorage.getItem(PRAYER_REGION_KEY); if(raw){ const v=JSON.parse(raw); if(v && v.country && v.city) return {country:String(v.country), city:String(v.city)}; } }catch(e){}
+  return {country:'India', city:'Trichy'};
+}
+function savePrayerRegion(region){ try{ localStorage.setItem(PRAYER_REGION_KEY, JSON.stringify(region)); }catch(e){} }
+function prayerCacheKey(region){ return region.country.toLowerCase()+'|'+region.city.toLowerCase()+'|'+localISODate(new Date()); }
+function prayerCacheRead(region){
+  try{ const raw=localStorage.getItem(PRAYER_CACHE_KEY); if(!raw) return null; const c=JSON.parse(raw); if(c && c.key===prayerCacheKey(region) && c.data && c.data.timings) return c.data; }catch(e){}
+  return null;
+}
+function prayerCacheWrite(region, data){ try{ localStorage.setItem(PRAYER_CACHE_KEY, JSON.stringify({key:prayerCacheKey(region), data})); }catch(e){} }
+/* Fetch today's timings from Aladhan (free, no key). Returns
+   {timings, hijri, timezone} or {error}. A cached copy for the same
+   region + date is used as a fallback when the fetch fails, and times
+   are never invented. */
+async function fetchPrayerTimings(region){
+  const url='https://api.aladhan.com/v1/timingsByCity?city='+encodeURIComponent(region.city)+'&country='+encodeURIComponent(region.country)+'&method=2';
+  try{
+    const res=await fetch(url);
+    const j=await res.json().catch(()=>null);
+    if(!j || j.code!==200 || !j.data || !j.data.timings) throw new Error('bad response');
+    const data={timings:j.data.timings, hijri:(j.data.date&&j.data.date.hijri)?j.data.date.hijri:null, timezone:(j.data.meta&&j.data.meta.timezone)||''};
+    prayerCacheWrite(region, data);
+    return data;
+  }catch(e){
+    const cached=prayerCacheRead(region);
+    if(cached) return Object.assign({}, cached, {fromCache:true});
+    return {error:'Could not load prayer timings for '+region.city+', '+region.country+' — check the spelling of the city, then try again.'};
+  }
+}
+/* Current time in the region's timezone (HH:MM, 24h) so the "next
+   prayer" highlight is right even when the visitor is in another
+   country than the selected region. */
+function nowInTimezone(tz){
+  try{ return new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:tz||undefined}).format(new Date()); }
+  catch(e){ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+}
+function nextPrayerName(timings, tz){
+  const now=nowInTimezone(tz);
+  for(const name of PRAYER_TIMES){
+    const t=String(timings[name]||'').slice(0,5);
+    if(/^\d{2}:\d{2}$/.test(t) && t>now) return name;
+  }
+  return 'Fajr';
+}
+function prayerTimesHTML(data, region){
+  const t=data.timings||{};
+  const next=nextPrayerName(t, data.timezone);
+  const hijri=data.hijri? (data.hijri.day+' '+data.hijri.month.en+' '+data.hijri.year+' AH') : '';
+  const tiles=PRAYER_TIMES.map(name=>{
+    const v=String(t[name]||'').slice(0,5);
+    return `<div class="prayer-tile${name===next?' next':''}"><div class="prayer-name">${name}${name===next?' <span class="pill ok">Next</span>':''}</div><div class="prayer-time">${v?esc(fmtTime12(v)): '—'}</div></div>`;
+  }).join('');
+  const imsak=String(t.Imsak||'').slice(0,5);
+  return `<div class="prayer-grid">${tiles}</div>
+  ${imsak?`<p class="small muted">Imsak ${esc(fmtTime12(imsak))}${hijri?` · 🕌 ${esc(hijri)}`:''}</p>`:hijri?`<p class="small muted">🕌 ${esc(hijri)}</p>`:''}
+  <p class="small muted">Timings for ${esc(region.city)}, ${esc(region.country)} · Source: Aladhan API (method: ISNA)${data.fromCache?' · Showing the last saved timings for this region — the live timings could not be loaded just now.':''}</p>`;
+}
+function renderPrayer(){
+  const region=getPrayerRegion();
+  $('#app').innerHTML=`
+  <h1 style="margin-bottom:4px">🕌 Prayer Timings</h1>
+  <p class="muted">Today's prayer times for any place in the world — pick a country and city below.</p>
+  <div class="card"><h3 style="margin-top:0">🌍 Choose your region</h3>
+    <div class="form-row">
+      <div><label>Country</label><select id="prCountry">${COUNTRIES.map(([n])=>`<option value="${esc(n)}"${n===region.country?' selected':''}>${esc(n)}</option>`).join('')}</select></div>
+      <div><label>City</label><input id="prCity" value="${esc(region.city)}" placeholder="e.g. Trichy" maxlength="80"></div>
+    </div>
+    <div style="height:10px"></div><button type="button" id="prLoad">Show prayer timings</button>
+    <p class="small muted">Your region is remembered on this device, so it stays selected when you come back.</p>
+  </div>
+  <div style="height:14px"></div>
+  <div class="card" id="prayerResults"><p class="muted">Loading today's prayer timings for ${esc(region.city)}, ${esc(region.country)}…</p></div>
+  <div style="height:14px"></div>
+  ${duaCardHTML(duaOfTheDay())}`;
+  const load=async ()=>{
+    const box=document.getElementById('prayerResults'); if(!box) return;
+    const cached=prayerCacheRead(region);
+    if(cached){ box.innerHTML=`<h3 style="margin-top:0">Today — ${esc(region.city)}, ${esc(region.country)}</h3>`+prayerTimesHTML(cached, region); }
+    const data=await fetchPrayerTimings(region);
+    if(!document.getElementById('prayerResults')) return;
+    if(data.error){ box.innerHTML=`<h3 style="margin-top:0">Today — ${esc(region.city)}, ${esc(region.country)}</h3><p class="error">${esc(data.error)}</p>`; return; }
+    box.innerHTML=`<h3 style="margin-top:0">Today — ${esc(region.city)}, ${esc(region.country)}</h3>`+prayerTimesHTML(data, region);
+  };
+  load();
+  $('#prLoad').addEventListener('click', ()=>{
+    const country=$('#prCountry').value;
+    const city=$('#prCity').value.trim();
+    if(!city){ toast('Type a city name.'); return; }
+    savePrayerRegion({country, city});
+    renderPrayer();
+  });
+}
+/* Home page: today's prayer times at a glance + Dua of the day. The
+   card fills in asynchronously (cached timings first, then the live
+   API) without re-rendering the whole page. */
+function loadHomePrayer(){
+  const box=document.getElementById('homePrayer'); if(!box) return;
+  const region=getPrayerRegion();
+  const fill=(data)=>{
+    if(!document.getElementById('homePrayer')) return;
+    if(data.error){ box.innerHTML=`<p class="muted">Prayer timings could not be loaded for ${esc(region.city)}, ${esc(region.country)}. <a href="#/prayer">Try another region →</a></p>`; return; }
+    const t=data.timings||{};
+    const next=nextPrayerName(t, data.timezone);
+    const mini=['Fajr','Dhuhr','Asr','Maghrib','Isha'].map(n=>{
+      const v=String(t[n]||'').slice(0,5);
+      return `<div class="prayer-tile${n===next?' next':''}"><div class="prayer-name">${n}${n===next?' <span class="pill ok">Next</span>':''}</div><div class="prayer-time">${v?esc(fmtTime12(v)):'—'}</div></div>`;
+    }).join('');
+    box.innerHTML=`<div class="prayer-grid">${mini}</div>
+    <p class="small muted">Today in ${esc(region.city)}, ${esc(region.country)}${data.hijri?` · 🕌 ${esc(data.hijri.day+' '+data.hijri.month.en+' '+data.hijri.year+' AH')}`:''}${data.fromCache?' · Last saved timings':''} · <a href="#/prayer">All timings &amp; change region →</a></p>`;
+  };
+  const cached=prayerCacheRead(region);
+  if(cached) fill(cached);
+  fetchPrayerTimings(region).then(fill);
+}
 function renderHome(){
   const s=db.settings;
   const featured=db.testimonials.filter(t=>t.published).slice(0,3);
@@ -632,6 +793,10 @@ function renderHome(){
     <div><strong>🌙 Ramadan ${esc(getRamadan().hijriYear)} Timetable</strong><p class="muted small" style="margin:.2em 0 0">Sehri &amp; Iftar timings for Trichy — daily timetable, live countdown and Taraweeh notes.</p></div>
     <a href="#/ramadan"><button type="button">View Ramadan Timetable →</button></a>
   </div>
+  <div style="height:14px"></div>
+  <div class="card"><p class="section-label">Prayer Timings</p><h2 style="margin-top:0">🕌 Today's Prayer Times</h2><div id="homePrayer"><p class="muted">Loading prayer timings…</p></div></div>
+  <div style="height:14px"></div>
+  ${duaCardHTML(duaOfTheDay())}
   <div style="height:14px"></div>
   <div class="trust-strip">
     <span>🕐 ${esc(s.timings)}</span><span>🎙️ 1-to-1 Tajweed Correction</span><span>📊 Attendance Parents Can Track</span><span>👩‍🏫 Personal Attention, Small Batches</span><span>📱 Online &amp; In-Person Classes</span>
@@ -670,6 +835,7 @@ function renderHome(){
   ${FAQ.map(([q,a])=>`<details class="faq"><summary>${esc(q)}</summary><p class="muted">${esc(a)}</p></details>`).join('')}</div>
   <div style="height:14px"></div>
   <div class="hadith-band"><p>“The best of you are those who learn the Qur’an and teach it.”</p><p class="small">— Sahih al-Bukhari 5027</p></div>`;
+  loadHomePrayer();
 }
 const DAY_ORDER={Monday:1,Tuesday:2,Wednesday:3,Thursday:4,Friday:5,Saturday:6,Sunday:7};
 function startMinutes(t){ const m=String(t||'').match(/(\d{1,2})(?::(\d{2}))?\s*([AP]M)?/i); if(!m) return 9999; let h=+m[1]; const min=+(m[2]||0); if(m[3]){ if(/P/i.test(m[3]) && h<12) h+=12; if(/A/i.test(m[3]) && h===12) h=0; } return h*60+min; }
@@ -935,12 +1101,12 @@ function markEnquiriesSeen(){
 function renderPortal(s){
   if(!s){ location.hash='#/login'; return; }
   const tabs = s.role==='admin'
-    ? [['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['timetable','Timetable'],['tutors','Tutors'],['homework','Homework & Fees'],['progress','Progress'],['marks','Marks'],['reviews','Reviews'],['enquiries','Enquiries'],['questions','Questions'],['instagram','Instagram'],['ramadan','Ramadan'],['info','Madrasa Info']]
+    ? [['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['timetable','Timetable'],['tutors','Tutors'],['homework','Homework & Fees'],['progress','Progress'],['marks','Marks'],['reviews','Reviews'],['enquiries','Enquiries'],['questions','Questions'],['leave','Leave Requests'],['instagram','Instagram'],['ramadan','Ramadan'],['info','Madrasa Info']]
     : s.role==='tutor'
-    ? [['dashboard','Dashboard'],['students','My Students'],['attendance','Attendance'],['timetable','My Timetable'],['homework','Homework'],['progress','Progress'],['marks','Marks'],['questions','Questions']]
+    ? [['dashboard','Dashboard'],['students','My Students'],['attendance','Attendance'],['timetable','My Timetable'],['homework','Homework'],['progress','Progress'],['marks','Marks'],['questions','Questions'],['leave','Leave Requests']]
     : s.role==='student'
-    ? [['profile','My Profile'],['dashboard','My Portal'],['homework','My Homework'],['progress','My Progress'],['questions','Ask a Question']]
-    : [['profile','Your Child Profile'],['dashboard','Parent Portal'],['questions','Ask a Question']];
+    ? [['profile','My Profile'],['dashboard','My Portal'],['homework','My Homework'],['progress','My Progress'],['questions','Ask a Question'],['leave','Apply for Leave']]
+    : [['profile','Your Child Profile'],['dashboard','Parent Portal'],['questions','Ask a Question'],['leave','Apply for Leave']];
   // Students and parents land on their profile; staff land on the dashboard.
   const defTab=(s.role==='student'||s.role==='parent')?'profile':'dashboard';
   const cur=(location.hash.split('/')[2]||defTab);
@@ -954,6 +1120,11 @@ function renderPortal(s){
   // ones addressed to them. Students and parents get no badge.
   const newQCount = s.role==='admin' ? (db.questions||[]).filter(q=>q.status!=='answered').length
     : s.role==='tutor' ? unansweredQuestionsForTutor(s).length : 0;
+  // Pending leave requests badge (same pattern as Enquiries/Questions):
+  // the admin sees every pending request, a tutor sees only their own
+  // class's students' pending requests. Students/parents get no badge.
+  const newLeaveCount = s.role==='admin' ? (db.leaveRequests||[]).filter(l=>l.status==='pending').length
+    : s.role==='tutor' ? pendingLeavesForTutor(s).length : 0;
   $('#app').innerHTML=`
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <h1 style="margin:0">Assalamu Alaikum, ${esc(s.name)}</h1>
@@ -965,7 +1136,8 @@ function renderPortal(s){
         <div class="portal-user"><div class="portal-user-row"><img class="portal-user-avatar" src="${ROLE_IMGS[s.role]||ROLE_IMGS.admin}" alt="${esc(s.role)}" width="44" height="44"><strong>${esc(s.name)}</strong></div><span class="pill">${esc(s.role.toUpperCase())}</span></div>
         <nav class="portal-nav">${tabs.map(([k,l])=>{
           const badge=(k==='enquiries' && newEnqCount>0)?`<span class="nav-badge" aria-label="${newEnqCount} new ${newEnqCount===1?'enquiry':'enquiries'}">${newEnqCount}</span>`
-            :(k==='questions' && newQCount>0)?`<span class="nav-badge" aria-label="${newQCount} unanswered ${newQCount===1?'question':'questions'}">${newQCount}</span>`:'';
+            :(k==='questions' && newQCount>0)?`<span class="nav-badge" aria-label="${newQCount} unanswered ${newQCount===1?'question':'questions'}">${newQCount}</span>`
+            :(k==='leave' && newLeaveCount>0)?`<span class="nav-badge" aria-label="${newLeaveCount} pending leave ${newLeaveCount===1?'request':'requests'}">${newLeaveCount}</span>`:'';
           return `<button type="button" data-tab="${k}" class="${tab===k?'active':''}">${l}${badge}</button>`;
         }).join('')}</nav>
         <button type="button" class="secondary portal-logout" id="logoutBtn">Log out</button>
@@ -999,6 +1171,7 @@ function renderPortalTab(s, tab){
   if(tab==='reviews') return renderReviewsTab(s, el);
   if(tab==='enquiries') return renderEnquiriesTab(s, el);
   if(tab==='questions') return renderQuestionsTab(s, el);
+  if(tab==='leave') return renderLeaveTab(s, el);
   if(tab==='instagram') return renderInstagramTab(s, el);
   if(tab==='ramadan') return renderRamadanTab(s, el);
   if(tab==='info') return renderInfoTab(s, el);
@@ -1708,6 +1881,121 @@ function renderQuestionsTab(s, el){
   bindQuestionReplies(s);
   document.querySelectorAll('[data-qdel]').forEach(b=>b.addEventListener('click', ()=>{ if(!confirm('Delete this question?')) return; db.questions=db.questions.filter(q=>q.id!==b.dataset.qdel); saveDB(db); renderPortalTab(s,'questions'); }));
 }
+/* ---------- Leave requests ----------
+   Students and parents apply for leave (from/to dates + reason);
+   the tutor of their class approves or rejects it with a note, and
+   the admin can decide any request. Scoping matches questions/marks:
+   a tutor sees only their own class's students' requests, a parent
+   sees only their own children's, a student only their own. */
+function leaveStatusPill(l){
+  if(l.status==='approved') return '<span class="pill ok">✅ Approved</span>';
+  if(l.status==='rejected') return '<span class="pill warn">❌ Rejected</span>';
+  return '<span class="pill warn">⏳ Pending</span>';
+}
+function myLeaves(s){
+  if(s.role==='student') return (db.leaveRequests||[]).filter(l=>l.askerRole==='student' && normQName(l.askerName)===normQName(s.name));
+  if(s.role==='parent') return (db.leaveRequests||[]).filter(l=>l.askerRole==='parent' && normQName(l.askerName)===normQName(s.name));
+  return [];
+}
+function leavesForTutor(s){
+  const names=new Set(scopedStudents(s).map(x=>normQName(x.name)));
+  return (db.leaveRequests||[]).filter(l=>names.has(normQName(l.studentName)));
+}
+function pendingLeavesForTutor(s){ return leavesForTutor(s).filter(l=>l.status==='pending'); }
+function leaveCardHTML(l, o){
+  o=o||{};
+  const meta=[];
+  if(o.showAsker) meta.push(esc(l.askerName)+' ('+(l.askerRole==='parent'?'Parent':'Student')+')');
+  if(o.showAsker && l.askerRole==='parent' && l.studentName) meta.push('for '+esc(l.studentName));
+  meta.push(esc(l.fromDate)+' → '+esc(l.toDate));
+  meta.push(fmtQDate(l.createdAt));
+  let h=`<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>📅 Leave: ${esc(l.fromDate)} → ${esc(l.toDate)}</strong> ${leaveStatusPill(l)}</div>
+  <p class="small muted">${meta.join(' · ')}</p>
+  <p><strong>Reason:</strong> ${esc(l.reason)}</p>`;
+  if(l.status!=='pending'){
+    h+=`<p><strong>${l.status==='approved'?'✅ Approved':'❌ Rejected'}${l.reviewedBy?' by '+esc(l.reviewedBy):''}${l.decidedAt?' · '+fmtQDate(l.decidedAt):''}:</strong> ${esc(l.reviewNote||'—')}</p>`;
+  }
+  if(o.canReview && l.status==='pending'){
+    h+=`<label>Note (optional)</label><textarea rows="2" data-lvnote="${l.id}" placeholder="Add a note for the student/parent…"></textarea>
+    <div style="height:8px"></div><div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" data-lvok="${l.id}">✅ Approve</button>
+    <button type="button" class="danger" data-lvno="${l.id}">❌ Reject</button></div>`;
+  }
+  return h+'</div>';
+}
+function decideLeave(s, l, status){
+  const ta=document.querySelector('[data-lvnote="'+l.id+'"]');
+  l.status=status; l.reviewedBy=s.name; l.reviewNote=ta?ta.value.trim():''; l.decidedAt=new Date().toISOString();
+  saveDB(db);
+  logActivity('leave', s.name+' '+status+' a leave request from '+l.askerName+' ('+l.studentName+', '+l.fromDate+' → '+l.toDate+')', s.name);
+  toast(status==='approved'?'Leave approved.':'Leave rejected.');
+  renderPortalTab(s,'leave');
+}
+function bindLeaveReview(s){
+  document.querySelectorAll('[data-lvok]').forEach(b=>b.addEventListener('click', ()=>{
+    const l=db.leaveRequests.find(x=>x.id===b.dataset.lvok); if(!l) return;
+    decideLeave(s, l, 'approved');
+  }));
+  document.querySelectorAll('[data-lvno]').forEach(b=>b.addEventListener('click', ()=>{
+    const l=db.leaveRequests.find(x=>x.id===b.dataset.lvno); if(!l) return;
+    decideLeave(s, l, 'rejected');
+  }));
+}
+function renderLeaveTab(s, el){
+  if(s.role==='student' || s.role==='parent'){
+    const isParent=s.role==='parent';
+    const kids=isParent? scopedStudents(s) : [];
+    const mine=myLeaves(s).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+    const canApply=!isParent || kids.length>0;
+    el.innerHTML=`<h2>📅 Apply for Leave</h2>
+    <p class="muted">Need a few days off from classes? Apply here — your tutor will approve or reject it and you will see the answer here.${isParent?' You are applying on behalf of your child.':''}</p>
+    <div class="card"><h3>New leave request</h3>
+      ${canApply?`
+      ${isParent?`<label>Child</label><select id="lvChild">${kids.map(k=>`<option value="${esc(k.name)}">${esc(k.name)}</option>`).join('')}</select>`:''}
+      <div class="form-row">
+        <div><label>From date</label><input id="lvFrom" type="date"></div>
+        <div><label>To date</label><input id="lvTo" type="date"></div>
+      </div>
+      <label>Reason</label><textarea id="lvReason" rows="3" placeholder="Why do you need leave? e.g. family function, travelling, not feeling well…"></textarea>
+      <p id="lvErr" class="small error"></p>
+      <div style="height:10px"></div><button type="button" id="lvSend">Send leave request</button>`
+      :`<p class="muted">No children found for this parent phone number.</p>`}
+    </div>
+    <div style="height:14px"></div>
+    <h3>My Leave Requests (${mine.length})</h3>
+    ${mine.map(l=>leaveCardHTML(l,{})).join('')||'<div class="card"><p class="muted">No leave requests yet.</p></div>'}`;
+    const send=$('#lvSend');
+    if(send) send.addEventListener('click', ()=>{
+      const err=$('#lvErr');
+      const from=$('#lvFrom').value, to=$('#lvTo').value, reason=$('#lvReason').value.trim();
+      if(!from || !to){ err.textContent='Pick both a from date and a to date.'; return; }
+      if(to<from){ err.textContent='The to date cannot be before the from date.'; return; }
+      if(!reason){ err.textContent='Type the reason for the leave.'; return; }
+      const stName=isParent ? $('#lvChild').value : s.name;
+      db.leaveRequests.push({id:uid(), studentName:stName, askerName:s.name, askerRole:s.role, fromDate:from, toDate:to, reason, status:'pending', reviewedBy:'', reviewNote:'', createdAt:new Date().toISOString(), decidedAt:''});
+      saveDB(db);
+      toast('Leave request sent.');
+      renderPortalTab(s,'leave');
+    });
+    return;
+  }
+  if(s.role==='tutor'){
+    const mine=leavesForTutor(s).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+    const un=mine.filter(l=>l.status==='pending').length;
+    el.innerHTML=`<h2>📅 Leave Requests (${mine.length})</h2>
+    <p class="muted">${un?`<span class="pill warn">${un} pending</span>`:'<span class="pill ok">Nothing pending ✅</span>'} Leave requests from your class's students appear here.</p>
+    ${mine.map(l=>leaveCardHTML(l,{showAsker:true, canReview:true})).join('')||'<div class="card"><p class="muted">No leave requests yet.</p></div>'}`;
+    bindLeaveReview(s);
+    return;
+  }
+  // admin: every leave request; can approve/reject any.
+  const all=[...(db.leaveRequests||[])].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  const un=all.filter(l=>l.status==='pending').length;
+  el.innerHTML=`<h2>📅 Leave Requests (${all.length})</h2>
+  <p class="muted">${un?`<span class="pill warn">${un} pending</span>`:'<span class="pill ok">Nothing pending ✅</span>'} Every leave request from students and parents.</p>
+  ${all.map(l=>leaveCardHTML(l,{showAsker:true, canReview:true})).join('')||'<div class="card"><p class="muted">No leave requests yet.</p></div>'}`;
+  bindLeaveReview(s);
+}
 function renderInstagramTab(s, el){
   const st=db.settings;
   el.innerHTML=`<h2>Instagram</h2><div class="card"><h3>@_nilofar.mustaq_</h3><p>${esc(st.instagramBio||VERIFIED.bio)}</p><p class="muted">${VERIFIED.followers} followers · ${VERIFIED.posts} posts</p><a href="${VERIFIED.instagram}" target="_blank" rel="noopener"><button type="button">Open Instagram ↗</button></a></div>
@@ -1894,13 +2182,15 @@ const SB_MAP={
     fromRow:r=>({id:r.id, askerName:r.asker_name||'', askerRole:r.asker_role||'', studentName:r.student_name||'', tutorName:r.tutor_name||'', question:r.question||'', answer:r.answer||'', status:r.status||'pending', createdAt:r.created_at||'', answeredAt:r.answered_at||''}) },
   marks:{ toRow:m=>{ const r={id:m.id, student_name:m.studentName||null, subject:m.subject||null, test_name:m.testName||null, marks_obtained:sbNum(m.obtained), total_marks:sbNum(m.total), date:m.date||null, added_by:m.addedBy||null}; if(m.createdAt) r.created_at=m.createdAt; return r; },
     fromRow:r=>({id:r.id, studentName:r.student_name||'', subject:r.subject||'', testName:r.test_name||'', obtained:(r.marks_obtained===null||r.marks_obtained===undefined)?'':r.marks_obtained, total:(r.total_marks===null||r.total_marks===undefined)?'':r.total_marks, date:r.date||'', addedBy:r.added_by||'', createdAt:r.created_at||''}) },
+  leave_requests:{ toRow:l=>{ const r={id:l.id, student_name:l.studentName||null, asker_name:l.askerName||null, asker_role:l.askerRole||null, from_date:l.fromDate||null, to_date:l.toDate||null, reason:l.reason, status:l.status||'pending', reviewed_by:l.reviewedBy||null, review_note:l.reviewNote||null, decided_at:l.decidedAt||null}; if(l.createdAt) r.created_at=l.createdAt; return r; },
+    fromRow:r=>({id:r.id, studentName:r.student_name||'', askerName:r.asker_name||'', askerRole:r.asker_role||'', fromDate:r.from_date||'', toDate:r.to_date||'', reason:r.reason||'', status:r.status||'pending', reviewedBy:r.reviewed_by||'', reviewNote:r.review_note||'', createdAt:r.created_at||'', decidedAt:r.decided_at||''}) },
   announcements:{ toRow:a=>({id:a.id, text:a.text}),
     fromRow:r=>({id:r.id, text:r.text||''}) },
   activity_log:{ toRow:e=>({id:e.id, kind:e.kind||null, detail:e.detail||null, actor:e.actor||null, created_at:e.createdAt||null}),
     fromRow:r=>({id:r.id, kind:r.kind||'', detail:r.detail||'', actor:r.actor||'', createdAt:r.created_at||''}) }
 };
 /* [table, local db key] — settings + attendance are handled separately. */
-const SB_COLLECTIONS=[['tutors','tutors'],['students','students'],['timetable','timetable'],['homework','homework'],['fee_reminders','fees'],['progress','progress'],['testimonials','testimonials'],['enquiries','enquiries'],['announcements','announcements'],['activity_log','activityLog'],['questions','questions'],['marks','marks']];
+const SB_COLLECTIONS=[['tutors','tutors'],['students','students'],['timetable','timetable'],['homework','homework'],['fee_reminders','fees'],['progress','progress'],['testimonials','testimonials'],['enquiries','enquiries'],['announcements','announcements'],['activity_log','activityLog'],['questions','questions'],['marks','marks'],['leave_requests','leaveRequests']];
 function sbLocalIds(){
   const ids={};
   SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set(db[k].map(x=>x.id)); });
@@ -1913,7 +2203,7 @@ function sbEmptyDB(){
   const d=defaultDB();
   d.tutors=[]; d.students=[]; d.timetable=[]; d.attendance={}; d.attendanceMeta={};
   d.homework=[]; d.fees=[]; d.progress=[]; d.announcements=[]; d.testimonials=[];
-  d.enquiries=[]; d.activityLog=[]; d.questions=[]; d.marks=[];
+  d.enquiries=[]; d.activityLog=[]; d.questions=[]; d.marks=[]; d.leaveRequests=[];
   d.ramadan=null; // null = no 'ramadan' row in the cloud yet; filled below if one exists
   return d;
 }
@@ -1923,7 +2213,8 @@ async function sbPullRemote(){
   // it resolves to null here and is handled in sbPullAndMerge.
   const marksP=sbFetch('marks?select=*&order=date.desc&limit=1000').catch(()=>null);
   const questionsP=sbFetch('questions?select=*&order=created_at.desc&limit=1000').catch(()=>null);
-  const [tutors, students, timetable, attRows, homework, fees, progress, testimonials, enquiries, announcements, activity, settingsRows, questionsRows, marksRows]=await Promise.all([
+  const leaveP=sbFetch('leave_requests?select=*&order=created_at.desc&limit=1000').catch(()=>null);
+  const [tutors, students, timetable, attRows, homework, fees, progress, testimonials, enquiries, announcements, activity, settingsRows, questionsRows, marksRows, leaveRows]=await Promise.all([
     sbFetch('tutors?select=*&limit=1000'), sbFetch('students?select=*&limit=1000'),
     sbFetch('timetable?select=*&limit=1000'), sbFetch('attendance?select=*&limit=5000'),
     sbFetch('homework?select=*&limit=1000'), sbFetch('fee_reminders?select=*&limit=1000'),
@@ -1933,7 +2224,8 @@ async function sbPullRemote(){
     sbFetch('activity_log?select=*&order=created_at.asc&limit=200'),
     sbFetch('settings?select=*'),
     questionsP,
-    marksP
+    marksP,
+    leaveP
   ]);
   const remote=sbEmptyDB();
   remote.tutors=tutors.map(SB_MAP.tutors.fromRow);
@@ -1958,6 +2250,12 @@ async function sbPullRemote(){
   // sync proceeds as normal.
   if(marksRows===null){ remote.marks=null; sbMarksMissing=true; }
   else { remote.marks=marksRows.map(SB_MAP.marks.fromRow); sbMarksMissing=false; }
+  // Leave requests: null means the fetch failed (the table does not
+  // exist yet on the live Supabase). remote.leaveRequests stays null
+  // so sbPullAndMerge can keep the local requests instead of wiping
+  // them, and the rest of sync proceeds as normal.
+  if(leaveRows===null){ remote.leaveRequests=null; sbLeaveMissing=true; }
+  else { remote.leaveRequests=leaveRows.map(SB_MAP.leave_requests.fromRow); sbLeaveMissing=false; }
   attRows.forEach(r=>{ (remote.attendance[r.date]=remote.attendance[r.date]||{})[r.student_id]=r.status; });
   settingsRows.forEach(row=>{
     // Admin PIN hash: stored RAW (hex), not JSON. Only a valid SHA-256
@@ -2002,6 +2300,7 @@ async function sbPullRemote(){
   SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set((remote[k]||[]).map(x=>x.id)); });
   ids.questions = questionsRows===null ? new Set() : new Set(remote.questions.map(x=>x.id));
   ids.marks = marksRows===null ? new Set() : new Set(remote.marks.map(x=>x.id));
+  ids.leave_requests = leaveRows===null ? new Set() : new Set(remote.leaveRequests.map(x=>x.id));
   ids.attendance=new Set(attRows.map(r=>r.student_id+'|'+r.date));
   ids.settings=new Set(settingsRows.map(r=>r.key));
   return {remote, ids};
@@ -2054,6 +2353,8 @@ async function sbPullAndMerge(){
   const localQuestionsBefore=db.questions;
   const marksWasMissing=sbMarksMissing;
   const localMarksBefore=db.marks;
+  const leaveWasMissing=sbLeaveMissing;
+  const localLeaveBefore=db.leaveRequests;
   const {remote, ids}=await sbPullRemote();
   // Questions table missing on the live Supabase (remote.questions is
   // null): keep this device's local questions so a failed pull can
@@ -2067,6 +2368,13 @@ async function sbPullAndMerge(){
   if(remote.marks===null){
     remote.marks=db.marks;
     ids.marks=new Set(db.marks.map(x=>x.id));
+  }
+  // Leave requests table missing (remote.leaveRequests is null): same
+  // — keep this device's local requests so a failed pull can never
+  // wipe them.
+  if(remote.leaveRequests===null){
+    remote.leaveRequests=db.leaveRequests;
+    ids.leave_requests=new Set(db.leaveRequests.map(x=>x.id));
   }
   sbRemoteIds=ids;
   const remoteEmpty=SB_COLLECTIONS.every(([t,k])=>remote[k].length===0) && Object.keys(remote.attendance).length===0 && !ids.settings.size;
@@ -2109,6 +2417,15 @@ async function sbPullAndMerge(){
   if(marksWasMissing && !sbMarksMissing){
     const seenM=new Set(db.marks.map(x=>x.id));
     localMarksBefore.forEach(x=>{ if(!seenM.has(x.id)) db.marks.push(x); });
+    sbPendingPush=true;
+  }
+  // The leave_requests table just appeared (it was missing on an
+  // earlier pull and exists now): union this device's local-only leave
+  // requests into the merged result and push them to the cloud,
+  // instead of letting remote-wins delete them.
+  if(leaveWasMissing && !sbLeaveMissing){
+    const seenL=new Set(db.leaveRequests.map(x=>x.id));
+    localLeaveBefore.forEach(x=>{ if(!seenL.has(x.id)) db.leaveRequests.push(x); });
     sbPendingPush=true;
   }
   // Dedupe testimonials (paraphrased cloud copies vs verbatim seeds).
@@ -2159,6 +2476,9 @@ async function sbPush(){
       // Same for marks: a failed marks push must NOT break the rest
       // of sync or abort the push of the other tables.
       if(table==='marks'){ sbMarksMissing=true; continue; }
+      // Same for leave_requests: a failed leave push must NOT break
+      // the rest of sync or abort the push of the other tables.
+      if(table==='leave_requests'){ sbLeaveMissing=true; continue; }
       throw e;
     }
   }

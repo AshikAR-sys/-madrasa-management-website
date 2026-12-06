@@ -175,6 +175,29 @@ create table if not exists marks (
 create index if not exists idx_marks_student on marks (student_name);
 create index if not exists idx_marks_date on marks (date);
 
+-- Leave requests from students and parents, decided by the tutor of
+-- the student's class (or the admin). asker_role is 'student' or
+-- 'parent'; student_name is the student taking leave (or the child,
+-- when a parent applies on their behalf). The app scopes "My Leave
+-- Requests" by asker name + role, the tutor's list to their own
+-- class's students, and the admin sees every row.
+create table if not exists leave_requests (
+  id text primary key default gen_random_uuid()::text,
+  student_name text,
+  asker_name text,
+  asker_role text check (asker_role in ('student','parent')),
+  from_date text,
+  to_date text,
+  reason text not null,
+  status text default 'pending' check (status in ('pending','approved','rejected')),
+  reviewed_by text,
+  review_note text,
+  created_at timestamptz default now(),
+  decided_at timestamptz
+);
+create index if not exists idx_leave_student on leave_requests (student_name);
+create index if not exists idx_leave_status on leave_requests (status);
+
 create table if not exists activity_log (
   id text primary key default gen_random_uuid()::text,
   kind text,
@@ -235,6 +258,7 @@ alter table enquiries enable row level security;
 alter table announcements enable row level security;
 alter table questions enable row level security;
 alter table marks enable row level security;
+alter table leave_requests enable row level security;
 alter table activity_log enable row level security;
 alter table settings enable row level security;
 
@@ -276,6 +300,9 @@ do $$ begin
   end if;
   if not exists (select 1 from pg_policies where tablename='marks' and policyname='anon all') then
     create policy "anon all" on marks for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='leave_requests' and policyname='anon all') then
+    create policy "anon all" on leave_requests for all to anon using (true) with check (true);
   end if;
   if not exists (select 1 from pg_policies where tablename='activity_log' and policyname='anon all') then
     create policy "anon all" on activity_log for all to anon using (true) with check (true);

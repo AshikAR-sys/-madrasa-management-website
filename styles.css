@@ -434,3 +434,12 @@ body.bg-fx-paused::before,body.bg-fx-paused::after,body.bg-fx-paused .bg-shape{a
 /* Wide tables (marks) scroll inside their card on phones instead of
    pushing the page wider than the viewport. */
 .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+/* Prayer timings + Dua of the day */
+.prayer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.prayer-tile{padding:12px 8px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.16);text-align:center}
+.prayer-tile.next{border-color:#E8C86A;box-shadow:0 0 0 1px #E8C86A,0 0 18px rgba(232,200,106,.25)}
+.prayer-name{font-size:13px;font-weight:700;opacity:.8}
+.prayer-time{font-size:22px;font-weight:800;margin-top:2px}
+.dua-card .dua-arabic{font-size:24px;line-height:1.9;text-align:right}
+@media (max-width:480px){ .prayer-grid{grid-template-columns:repeat(2,1fr)} }
