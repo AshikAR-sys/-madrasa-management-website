@@ -177,8 +177,19 @@ function logActivity(kind, detail, actor){
   if(db.activityLog.length>200) db.activityLog=db.activityLog.slice(-200); // keep the shared log small
   saveDB(db);
 }
-function getSession(){ try{ return JSON.parse(localStorage.getItem(SESSION_KEY)||'null'); }catch(e){ return null; } }
-function setSession(s){ if(s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); }
+/* ---------- Session: in-memory ONLY ----------
+   A fresh page load always starts logged out — the session lives
+   only in this page's memory and is NEVER written to localStorage,
+   so reloading or reopening the site asks for login again. DATA is
+   NOT affected: the localStorage database cache and the Supabase
+   sync (push-after-merge, pending-push queue, init retry) below are
+   untouched, so saves, updates and deletes still persist and sync
+   live exactly as before. */
+let session=null;
+function getSession(){ return session; }
+function setSession(s){ session=s||null; }
+// A session saved by an older build must never auto-log anyone in.
+try{ localStorage.removeItem(SESSION_KEY); }catch(e){}
 function lockInfo(){ try{ return JSON.parse(localStorage.getItem(LOCK_KEY)||'{"count":0,"until":0}'); }catch(e){ return {count:0,until:0}; } }
 function setLock(o){ localStorage.setItem(LOCK_KEY, JSON.stringify(o)); }
 function recordFail(){ const l=lockInfo(); l.count=(l.count||0)+1; if(l.count>=5){ l.until=Date.now()+5*60*1000; l.count=0; } setLock(l); return l; }
@@ -206,6 +217,7 @@ function renderNav(){
   if(m) m.innerHTML=topHtml;
   const hl=document.getElementById('headerLogin');
   if(hl) hl.classList.toggle('active', cur==='login');
+  renderHeaderUser();
   // Footer live counts (as in the Muse artifact: "1 students • 0 tutors").
   const fc=document.getElementById('footerCounts');
   if(fc) fc.textContent=db.students.length+' students • '+db.tutors.length+' tutors';
@@ -218,6 +230,50 @@ function renderNav(){
     if(db.settings.address) parts.push(db.settings.address);
     fct.textContent=parts.length? parts.join(' · ') : 'Contact: Instagram @_nilofar.mustaq_';
   }
+}
+/* ---------- Header: who is logged in ----------
+   Logged out → the peach "Portal Login →" pill. Logged in → a user
+   chip with the person's name + role (e.g. "Nilofar • ADMIN") that
+   links to the portal, with a ▾ button opening a small menu that
+   offers Log out. Re-rendered on every route() so the header can
+   never show "Portal Login" while someone is logged in. */
+function renderHeaderUser(){
+  const s=getSession();
+  const hl=document.getElementById('headerLogin');
+  const wrap=document.getElementById('userChipWrap');
+  document.body.classList.toggle('logged-in', !!s);
+  if(s){
+    if(hl) hl.classList.add('hidden');
+    if(wrap){
+      wrap.classList.remove('hidden');
+      const nm=wrap.querySelector('.user-chip-name'); if(nm) nm.textContent=s.name;
+      const rl=wrap.querySelector('.user-chip-role'); if(rl) rl.textContent=s.role.toUpperCase();
+    }
+  }else{
+    if(hl) hl.classList.remove('hidden');
+    if(wrap) wrap.classList.add('hidden');
+    setUserMenu(false);
+  }
+}
+function setUserMenu(open){
+  const btn=document.getElementById('userChipCaret'), menu=document.getElementById('userMenu');
+  if(!btn||!menu) return;
+  menu.classList.toggle('hidden', !open);
+  btn.setAttribute('aria-expanded', open?'true':'false');
+}
+function initUserMenu(){
+  const btn=document.getElementById('userChipCaret');
+  if(!btn||btn.dataset.init) return;
+  btn.dataset.init='1';
+  btn.addEventListener('click', e=>{ e.stopPropagation(); setUserMenu(btn.getAttribute('aria-expanded')!=='true'); });
+  document.addEventListener('click', e=>{
+    if(btn.getAttribute('aria-expanded')==='true' && !e.target.closest('#userMenu') && !e.target.closest('#userChipCaret')) setUserMenu(false);
+  });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape') setUserMenu(false); });
+  const out=document.getElementById('headerLogoutBtn');
+  if(out) out.addEventListener('click', ()=>{ setSession(null); setUserMenu(false); location.hash='#/home'; });
+  const menu=document.getElementById('userMenu');
+  if(menu) menu.addEventListener('click', e=>{ if(e.target.closest('a')) setUserMenu(false); });
 }
 /* Hamburger menu state (header, left). Portal Login stays OUT of the menu
    — it is the separate pill at the top right (index.html #headerLogin). */
@@ -1893,6 +1949,7 @@ function initBackgroundFx(){
 
 /* ---------- Init ---------- */
 initMenu();
+initUserMenu();
 route();
 initCursorFx();
 initBackgroundFx();

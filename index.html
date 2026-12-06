@@ -21,6 +21,17 @@
   <!-- Portal Login lives here in the header's first row (not inside the
        scrolling nav) so it is ALWAYS visible on phones, no swiping needed. -->
   <a href="#/login" class="login-pill header-login" id="headerLogin">Portal Login →</a>
+  <!-- When someone is logged in, this chip REPLACES the Portal Login
+       pill: it shows their name + role and links to the portal, and
+       the ▾ button opens a small menu with Log out. -->
+  <div class="user-chip-wrap hidden" id="userChipWrap">
+    <a href="#/portal" class="user-chip" id="headerUserChip"><span class="user-chip-name"></span><span class="user-chip-role"></span></a>
+    <button type="button" class="user-chip-caret" id="userChipCaret" aria-label="Account options" aria-expanded="false" aria-controls="userMenu">▾</button>
+    <div class="user-menu hidden" id="userMenu" role="menu" aria-label="Account menu">
+      <a href="#/portal" role="menuitem">My Portal</a>
+      <button type="button" id="headerLogoutBtn" role="menuitem">Log out</button>
+    </div>
+  </div>
   <button class="secondary theme-btn" id="themeBtn" type="button" aria-label="Toggle theme">◐ Theme</button>
 </header>
 <main class="wrap" id="app" aria-live="polite"></main>

@@ -95,6 +95,23 @@ button:disabled{opacity:.55;cursor:not-allowed}
    coming later in the file, wins. */
 a.header-login{display:inline-flex;align-items:center;flex:0 0 auto;padding:8px 14px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),var(--peach);color:#1F2A26;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.28)}
 .header-login.active{box-shadow:0 0 0 2px #fff inset}
+/* ---------- Header user chip (logged in) ----------
+   Replaces the Portal Login pill while someone is logged in: name +
+   role in a peach chip that links to the portal, with a ▾ button
+   opening a small menu (My Portal / Log out). Same peach glass look
+   as the login pill. The dropdown is right-aligned under the chip. */
+.user-chip-wrap{position:relative;display:flex;align-items:center;flex:0 0 auto;min-width:0}
+a.user-chip{display:inline-flex;align-items:center;gap:8px;max-width:280px;padding:8px 12px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),var(--peach);color:#1F2A26;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.28)}
+.user-chip-name{overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.user-chip-role{font-size:11px;letter-spacing:.06em;background:rgba(15,76,70,.16);color:#0F4C46;border-radius:999px;padding:2px 7px;flex:0 0 auto}
+.user-chip-caret{flex:0 0 auto;width:32px;height:32px;padding:0;margin-left:5px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),var(--peach);color:#1F2A26;font-size:13px;font-weight:800;border:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 14px rgba(0,0,0,.28)}
+.user-chip-caret:focus-visible,.user-menu a:focus-visible,.user-menu button:focus-visible{outline:2px solid #F2C49B;outline-offset:2px}
+.user-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:170px;padding:6px;background:var(--liquid),var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glass-edge);border-radius:14px;box-shadow:var(--liquid-edge);z-index:30}
+.user-menu.hidden{display:none}
+.user-menu a{display:block;padding:10px 12px;border-radius:10px;text-decoration:none;color:#EAF6F1;font-weight:600}
+.user-menu a:hover{background:rgba(255,255,255,.10)}
+.user-menu button{display:block;width:100%;text-align:left;background:transparent;color:#EAF6F1;border:0;border-radius:10px;padding:10px 12px;font-weight:600;box-shadow:none}
+.user-menu button:hover{background:rgba(255,255,255,.10)}
 .theme-btn{margin-left:6px}
 .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 32px}
 .hero{border-radius:0;padding:56px 26px 48px;background:radial-gradient(640px 320px at 50% 0%,rgba(242,196,155,.13),rgba(242,196,155,0) 70%),radial-gradient(480px 260px at 50% 100%,rgba(255,255,255,.06),rgba(255,255,255,0) 70%);color:#fff;box-shadow:none;text-align:center}
@@ -301,26 +318,36 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
 .class-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
 .class-bar i{display:block;height:100%;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 45%),linear-gradient(90deg,var(--teal),var(--terra))}
 @media(max-width:760px){
-  /* BUG (found by rendered test at 360–414px): the single-column track was
-     plain `1fr` = minmax(auto,1fr), so the track could not shrink below the
-     sidebar's min-content width. The sidebar's min-content is the full
-     width of the horizontal nav row (~1250px for the 11 admin tabs), so
-     the whole portal was laid out ~1250px wide and clipped by
-     overflow-x:clip — e.g. the "+ Add student" button sat at x≈377–524,
-     completely off-screen on a 390px phone. minmax(0,1fr) + min-width:0
-     on both grid children forces the portal to the viewport width; the
-     nav row keeps scrolling internally as intended. */
-  .portal-layout{grid-template-columns:minmax(0,1fr)}
+  /* SAME left-sidebar layout as desktop (user requirement — no
+     horizontal tab row on phones). The sidebar stays on the left,
+     narrower, and both grid children keep min-width:0 so the content
+     shrinks to the viewport instead of being clipped at the right
+     edge (the bug in the user's phone screenshot: "Mark Today's A…",
+     "Needs attentio…", "Attendance Tre…" cut off). Cards stack in one
+     column and long text wraps, so nothing overflows. The sidebar is
+     position:static on phones (it is taller than a phone viewport, so
+     a sticky one would hide its Log out button until the page end). */
+  .portal-layout{grid-template-columns:168px minmax(0,1fr);gap:12px}
   .portal-sidebar{position:static;padding:10px;min-width:0}
-  .portal-nav{min-width:0}
-  .portal-user{min-width:0}
+  .portal-user{flex-direction:column;align-items:flex-start;gap:4px;padding:2px 2px 10px;min-width:0}
+  .portal-user strong{overflow-wrap:break-word}
+  .portal-nav{flex-direction:column;min-width:0}
+  .portal-nav button{width:100%;white-space:normal;text-align:left;padding:8px 10px;font-size:14px;overflow-wrap:break-word}
+  .portal-logout{width:100%;margin-top:10px}
   .portal-main{min-width:0}
-  .portal-user{flex-direction:row;align-items:center;gap:8px;padding:2px 4px 10px}
-  .portal-nav{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .portal-nav::-webkit-scrollbar{display:none}
-  .portal-nav button{flex:0 0 auto;white-space:nowrap;width:auto}
-  .portal-logout{width:auto;margin-top:10px}
-  .trend-chart{height:120px}
+  .trend-chart{height:120px;gap:6px}
+  .trend-day{font-size:10px}
+}
+@media(max-width:480px){
+  .portal-layout{grid-template-columns:136px minmax(0,1fr);gap:10px}
+  .portal-sidebar{padding:8px}
+  .portal-nav button{font-size:13px;padding:8px}
+  /* Logged in: the header must fit hamburger + logo + name/role chip
+     + ▾ + Theme on one 360px row — hide the brand words (the ن logo
+     icon stays) so the chip fits without wrapping. */
+  body.logged-in .brand-text{display:none}
+  a.user-chip{max-width:170px;padding:7px 10px;font-size:13px}
+  .user-chip-name{max-width:90px}
 }
 
 /* ---------- Ramadan Timetable page ----------
