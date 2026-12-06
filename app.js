@@ -457,6 +457,7 @@ function renderRamadan(now){
   // Live countdown, ticking every second while this page is open.
   if(st.target){
     ramadanTimer=setInterval(()=>{
+      if(document.hidden) return; // PERF: never tick while the tab is hidden
       const el=document.getElementById('ramadanCountdown');
       if(!el){ clearInterval(ramadanTimer); ramadanTimer=null; return; }
       const s2=ramadanState(new Date());
@@ -1623,6 +1624,12 @@ async function sbPullAndMerge(){
   sbRemoteIds=ids;
   const remoteEmpty=SB_COLLECTIONS.every(([t,k])=>remote[k].length===0) && Object.keys(remote.attendance).length===0 && !ids.settings.size;
   const wasFirstPull=sbFirstPull;
+  // PERF (no behaviour change): snapshot the data before merging. If
+  // the merge changes nothing, skip the full page re-render — the late
+  // rebuild right after load (when the first cloud pull lands) is the
+  // hitch users feel as "slow". The badge update and any needed push
+  // below still run; only the redundant DOM rebuild is skipped.
+  const beforeCanon=sbCanon(db);
   if(sbFirstPull){
     sbFirstPull=false;
     if(remoteEmpty){ try{ await sbPushSafe(); }catch(e){ sbPendingPush=true; } return true; } // cloud empty: seed it from this device
@@ -1647,7 +1654,10 @@ async function sbPullAndMerge(){
   // Keep the dropped duplicate ids in sbRemoteIds so the push below
   // deletes them from the cloud — otherwise the cloud keeps 8 reviews.
   dd.dropped.forEach(id=>{ if(sbRemoteIds.testimonials) sbRemoteIds.testimonials.add(id); });
-  route(); updateSyncBadge();
+  // Only rebuild the page when the merged data actually differs from
+  // what is already on screen (see beforeCanon above).
+  if(sbCanon(db)!==beforeCanon || dd.dropped.length) route();
+  updateSyncBadge();
   // The merged local-only rows were never pushed: saveDB above skipped
   // scheduleSync while applying remote, and nothing else pushes them.
   // Push now — and also after a dedupe, or when a previous push is
