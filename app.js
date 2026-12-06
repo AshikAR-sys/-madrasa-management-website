@@ -98,6 +98,7 @@ function enquiryPhone(e){
    on pull, keeping the verbatim seed row, and the push deletes the
    paraphrased duplicate from the cloud. */
 let SB=null, sbReady=false, sbFirstPull=true, sbSyncTimer=null, sbPollTimer=null, sbLastError='', sbApplyingRemote=false, sbRemoteIds={};
+let sbQuestionsMissing=false; // true while the live Supabase has no 'questions' table yet (see sbPullRemote/sbPush)
 let sbPushing=false, sbPushQueued=false, sbPendingPush=false;
 /* Retry interval for a failed first pull (30s in production). The
    harness may override it via window.__SB_RETRY_MS__. */
@@ -143,6 +144,10 @@ function defaultDB(){
       {id:'seed-rv-3', reviewerName:'thansheelatariq_', reviewerRole:'Student', rating:5, course:'Surah Baqarah', source:'Instagram @_nilofar.mustaq_', published:1, screenshotUrl:'', reviewText:"your teaching of Surah Baqarah has truly deepened my understanding nd strengthened my connection with the Qur'an. May Allah reward you abundantly for your patience, clarity, and sincere effort in guiding us."},
       {id:'seed-rv-4', reviewerName:'aakilafazil', reviewerRole:'Parent', rating:5, course:"Qur'an & Tajweed", source:'Instagram @_nilofar.mustaq_', published:1, screenshotUrl:'', reviewText:"Assalamualaikum, You're an excellent Qur'an teacher who teaches with sincerity and care.And also very dedicated, patient, and effective in teaching Qur'an and tajweed."}
     ],
+    // Questions (doubts) asked by students and parents to a chosen
+    // tutor. No seed rows — only real questions asked in the portal.
+    // Synced via the Supabase 'questions' table (created separately).
+    questions:[],
     enquiries:[
       // Real record from the Muse artifact (verified 2026-12-05).
       {id:'seed-enq-1', name:'rasool', parentName:'ashik', age:'', phone:'9080117538', country:'India', dialCode:'91', course:'Arabic', message:'nil', status:'Contacted', guardianConsent:0, createdAt:''}
@@ -160,6 +165,7 @@ function saveDB(db){ try{ localStorage.setItem(DB_KEY, JSON.stringify(db)); }cat
 let db = loadDB();
 // Older saved data may lack newer collections — fill them in, keep the rest.
 if(!Array.isArray(db.activityLog)) db.activityLog=[];
+if(!Array.isArray(db.questions)) db.questions=[];
 if(typeof db.adminPinHash!=='string') db.adminPinHash='';
 if(typeof db.enquiriesSeenAt!=='string') db.enquiriesSeenAt='';
 if(!Array.isArray(db.attendanceMeta)) db.attendanceMeta={};
@@ -902,18 +908,23 @@ function markEnquiriesSeen(){
 function renderPortal(s){
   if(!s){ location.hash='#/login'; return; }
   const tabs = s.role==='admin'
-    ? [['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['timetable','Timetable'],['tutors','Tutors'],['homework','Homework & Fees'],['progress','Progress'],['reviews','Reviews'],['enquiries','Enquiries'],['instagram','Instagram'],['ramadan','Ramadan'],['info','Madrasa Info']]
+    ? [['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['timetable','Timetable'],['tutors','Tutors'],['homework','Homework & Fees'],['progress','Progress'],['reviews','Reviews'],['enquiries','Enquiries'],['questions','Questions'],['instagram','Instagram'],['ramadan','Ramadan'],['info','Madrasa Info']]
     : s.role==='tutor'
-    ? [['dashboard','Dashboard'],['students','My Students'],['attendance','Attendance'],['timetable','My Timetable'],['homework','Homework'],['progress','Progress']]
+    ? [['dashboard','Dashboard'],['students','My Students'],['attendance','Attendance'],['timetable','My Timetable'],['homework','Homework'],['progress','Progress'],['questions','Questions']]
     : s.role==='student'
-    ? [['dashboard','My Portal'],['homework','My Homework'],['progress','My Progress']]
-    : [['dashboard','Parent Portal']];
+    ? [['dashboard','My Portal'],['homework','My Homework'],['progress','My Progress'],['questions','Ask a Question']]
+    : [['dashboard','Parent Portal'],['questions','Ask a Question']];
   const cur=(location.hash.split('/')[2]||'dashboard');
   const tab = tabs.some(([k])=>k===cur) ? cur : 'dashboard';
   // Opening the Enquiries tab marks everything in it as seen — do it
   // before the sidebar is built so the badge clears in this render.
   if(s.role==='admin' && tab==='enquiries') markEnquiriesSeen();
   const newEnqCount = s.role==='admin' ? newEnquiries().length : 0;
+  // Unanswered-questions badge (same pattern as the Enquiries badge):
+  // the admin sees every unanswered question, a tutor sees only the
+  // ones addressed to them. Students and parents get no badge.
+  const newQCount = s.role==='admin' ? (db.questions||[]).filter(q=>q.status!=='answered').length
+    : s.role==='tutor' ? unansweredQuestionsForTutor(s).length : 0;
   $('#app').innerHTML=`
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <h1 style="margin:0">Assalamu Alaikum, ${esc(s.name)}</h1>
@@ -924,7 +935,8 @@ function renderPortal(s){
       <aside class="portal-sidebar" aria-label="Portal sections">
         <div class="portal-user"><strong>${esc(s.name)}</strong><span class="pill">${esc(s.role.toUpperCase())}</span></div>
         <nav class="portal-nav">${tabs.map(([k,l])=>{
-          const badge=(k==='enquiries' && newEnqCount>0)?`<span class="nav-badge" aria-label="${newEnqCount} new ${newEnqCount===1?'enquiry':'enquiries'}">${newEnqCount}</span>`:'';
+          const badge=(k==='enquiries' && newEnqCount>0)?`<span class="nav-badge" aria-label="${newEnqCount} new ${newEnqCount===1?'enquiry':'enquiries'}">${newEnqCount}</span>`
+            :(k==='questions' && newQCount>0)?`<span class="nav-badge" aria-label="${newQCount} unanswered ${newQCount===1?'question':'questions'}">${newQCount}</span>`:'';
           return `<button type="button" data-tab="${k}" class="${tab===k?'active':''}">${l}${badge}</button>`;
         }).join('')}</nav>
         <button type="button" class="secondary portal-logout" id="logoutBtn">Log out</button>
@@ -955,6 +967,7 @@ function renderPortalTab(s, tab){
   if(tab==='progress') return renderProgressTab(s, el);
   if(tab==='reviews') return renderReviewsTab(s, el);
   if(tab==='enquiries') return renderEnquiriesTab(s, el);
+  if(tab==='questions') return renderQuestionsTab(s, el);
   if(tab==='instagram') return renderInstagramTab(s, el);
   if(tab==='ramadan') return renderRamadanTab(s, el);
   if(tab==='info') return renderInfoTab(s, el);
@@ -1444,6 +1457,110 @@ function renderEnquiriesTab(s, el){
   document.querySelectorAll('[data-status]').forEach(sel=>sel.addEventListener('change', ()=>{ const e=db.enquiries.find(x=>x.id===sel.dataset.status); if(e){ e.status=sel.value; saveDB(db); logActivity('enquiry', 'Enquiry '+e.name+' → '+e.status, s.name); } }));
   document.querySelectorAll('[data-edel]').forEach(b=>b.addEventListener('click', ()=>{ db.enquiries=db.enquiries.filter(x=>x.id!==b.dataset.edel); saveDB(db); renderPortalTab(s,'enquiries'); }));
 }
+/* ---------- Ask a Question (doubts) ----------
+   Students and parents ask a question to a CHOSEN tutor; it shows in
+   that tutor's login, and the admin sees every question. Matching is
+   by tutor name (the session already stores the tutor's name, as
+   elsewhere in the app). A student's "My Questions" are the ones they
+   asked (by asker name + role); a parent's are the ones they asked on
+   behalf of a child. Tutors and parents never see other people's
+   questions. Questions sync through the Supabase 'questions' table
+   like the other tables — see sbPullRemote/sbPush for the
+   missing-table tolerance (the table is created separately, so a
+   failed questions pull/push must never break the rest of sync). */
+function normQName(n){ return String(n||'').trim().toLowerCase(); }
+function questionsForTutor(s){
+  return (db.questions||[]).filter(q=>normQName(q.tutorName)===normQName(s.name));
+}
+function unansweredQuestionsForTutor(s){ return questionsForTutor(s).filter(q=>q.status!=='answered'); }
+function myQuestions(s){
+  if(s.role==='student') return (db.questions||[]).filter(q=>q.askerRole==='student' && normQName(q.askerName)===normQName(s.name));
+  if(s.role==='parent') return (db.questions||[]).filter(q=>q.askerRole==='parent' && normQName(q.askerName)===normQName(s.name));
+  return [];
+}
+function fmtQDate(iso){ const v=String(iso||''); return v? v.slice(0,10)+' '+v.slice(11,16) : '—'; }
+function questionCardHTML(q, o){
+  o=o||{};
+  const statusPill=q.status==='answered'?'<span class="pill ok">✅ Answered</span>':'<span class="pill warn">⏳ Pending</span>';
+  const meta=[];
+  if(o.showAsker) meta.push(esc(q.askerName)+' ('+(q.askerRole==='parent'?'Parent':'Student')+')');
+  if(o.showAsker && q.askerRole==='parent' && q.studentName) meta.push('for '+esc(q.studentName));
+  if(o.showTutor) meta.push('To: '+esc(q.tutorName));
+  meta.push(fmtQDate(q.createdAt));
+  let h=`<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>${esc(q.question)}</strong> ${statusPill}</div>
+  <p class="small muted">${meta.join(' · ')}</p>`;
+  if(q.status==='answered' && q.answer) h+=`<p><strong>💬 Answer${q.answeredAt?' · '+fmtQDate(q.answeredAt):''}:</strong> ${esc(q.answer)}</p>`;
+  if(o.canReply) h+=`<label>Your reply</label><textarea rows="2" data-qanswer="${q.id}" placeholder="Type your answer here…">${esc(q.answer||'')}</textarea>
+  <div style="height:8px"></div><button type="button" data-qsend="${q.id}">${q.status==='answered'?'Update reply':'Send reply'}</button>`;
+  if(o.canDelete) h+=`<div style="height:8px"></div><button type="button" class="danger" data-qdel="${q.id}">Delete</button>`;
+  return h+'</div>';
+}
+function bindQuestionReplies(s){
+  document.querySelectorAll('[data-qsend]').forEach(b=>b.addEventListener('click', ()=>{
+    const q=db.questions.find(x=>x.id===b.dataset.qsend); if(!q) return;
+    const ta=document.querySelector('[data-qanswer="'+q.id+'"]');
+    const ans=ta?ta.value.trim():'';
+    if(!ans){ toast('Type your reply first.'); return; }
+    q.answer=ans; q.status='answered'; q.answeredAt=new Date().toISOString();
+    saveDB(db);
+    logActivity('question', s.name+' answered a question from '+q.askerName+' (to '+q.tutorName+')', s.name);
+    toast('Reply sent.');
+    renderPortalTab(s,'questions');
+  }));
+}
+function renderQuestionsTab(s, el){
+  if(s.role==='student' || s.role==='parent'){
+    const isParent=s.role==='parent';
+    const kids=isParent? scopedStudents(s) : [];
+    const tutors=db.tutors;
+    const mine=myQuestions(s).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+    const canAsk=tutors.length>0 && (!isParent || kids.length>0);
+    el.innerHTML=`<h2>❓ Ask a Question</h2>
+    <p class="muted">Have a doubt in your studies? Choose a tutor and ask — the tutor will reply here.${isParent?' You are asking on behalf of your child.':''}</p>
+    <div class="card"><h3>Ask a tutor</h3>
+      ${canAsk?`
+      ${isParent?`<label>Child</label><select id="qChild">${kids.map(k=>`<option value="${esc(k.name)}">${esc(k.name)}</option>`).join('')}</select>`:''}
+      <label>Tutor</label><select id="qTutor">${tutors.map(t=>`<option value="${esc(t.name)}">${esc(t.name)}${t.subject?` — ${esc(t.subject)}`:''}</option>`).join('')}</select>
+      <label>Your question</label><textarea id="qText" rows="3" placeholder="Type your doubt here…"></textarea>
+      <p id="qErr" class="small error"></p>
+      <div style="height:10px"></div><button type="button" id="qSend">Send question</button>`
+      :`<p class="muted">${!tutors.length?'No tutors yet — the admin adds tutors in the Tutors tab.':'No children found for this parent phone number.'}</p>`}
+    </div>
+    <div style="height:14px"></div>
+    <h3>My Questions (${mine.length})</h3>
+    ${mine.map(q=>questionCardHTML(q,{showTutor:true})).join('')||'<div class="card"><p class="muted">No questions yet.</p></div>'}`;
+    const send=$('#qSend');
+    if(send) send.addEventListener('click', ()=>{
+      const tutorName=$('#qTutor').value;
+      const text=$('#qText').value.trim();
+      if(!tutorName){ $('#qErr').textContent='Choose a tutor to send your question to.'; return; }
+      if(!text){ $('#qErr').textContent='Type your question first.'; return; }
+      const stName=isParent ? $('#qChild').value : s.name;
+      db.questions.push({id:uid(), askerName:s.name, askerRole:s.role, studentName:stName, tutorName, question:text, answer:'', status:'pending', createdAt:new Date().toISOString(), answeredAt:''});
+      saveDB(db);
+      toast('Question sent to '+tutorName+'.');
+      renderPortalTab(s,'questions');
+    });
+    return;
+  }
+  if(s.role==='tutor'){
+    const mine=questionsForTutor(s).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+    const un=mine.filter(q=>q.status!=='answered').length;
+    el.innerHTML=`<h2>❓ Questions for you (${mine.length})</h2>
+    <p class="muted">${un?`<span class="pill warn">${un} unanswered</span>`:'<span class="pill ok">All answered ✅</span>'} Questions students and parents send to you appear here.</p>
+    ${mine.map(q=>questionCardHTML(q,{showAsker:true, canReply:true})).join('')||'<div class="card"><p class="muted">No questions for you yet.</p></div>'}`;
+    bindQuestionReplies(s);
+    return;
+  }
+  // admin: every question, for every tutor; can reply to any and delete.
+  const all=[...(db.questions||[])].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  const un=all.filter(q=>q.status!=='answered').length;
+  el.innerHTML=`<h2>❓ Questions (${all.length})</h2>
+  <p class="muted">${un?`<span class="pill warn">${un} unanswered</span>`:'<span class="pill ok">All answered ✅</span>'} Every question from students and parents, for every tutor.</p>
+  ${all.map(q=>questionCardHTML(q,{showAsker:true, showTutor:true, canReply:true, canDelete:true})).join('')||'<div class="card"><p class="muted">No questions yet.</p></div>'}`;
+  bindQuestionReplies(s);
+  document.querySelectorAll('[data-qdel]').forEach(b=>b.addEventListener('click', ()=>{ if(!confirm('Delete this question?')) return; db.questions=db.questions.filter(q=>q.id!==b.dataset.qdel); saveDB(db); renderPortalTab(s,'questions'); }));
+}
 function renderInstagramTab(s, el){
   const st=db.settings;
   el.innerHTML=`<h2>Instagram</h2><div class="card"><h3>@_nilofar.mustaq_</h3><p>${esc(st.instagramBio||VERIFIED.bio)}</p><p class="muted">${VERIFIED.followers} followers · ${VERIFIED.posts} posts</p><a href="${VERIFIED.instagram}" target="_blank" rel="noopener"><button type="button">Open Instagram ↗</button></a></div>
@@ -1626,13 +1743,15 @@ const SB_MAP={
     fromRow:r=>({id:r.id, reviewerName:r.reviewer_name, reviewerRole:r.reviewer_role||'', rating:r.rating||5, course:r.course||'', source:r.source||'', published:r.published?1:0, screenshotUrl:r.screenshot_url||'', reviewText:r.review_text||''}) },
   enquiries:{ toRow:e=>({id:e.id, name:e.name, parent_name:e.parentName||null, age:sbInt(e.age), phone:e.phone, country:e.country||null, dial_code:e.dialCode||null, course:e.course||null, message:e.message||null, guardian_consent:!!e.guardianConsent, status:e.status||'New'}),
     fromRow:r=>({id:r.id, name:r.name, parentName:r.parent_name||'', age:(r.age===null||r.age===undefined)?'':r.age, phone:r.phone, country:r.country||'', dialCode:r.dial_code||'', course:r.course||'', message:r.message||'', guardianConsent:r.guardian_consent?1:0, status:r.status||'New', createdAt:r.created_at||''}) },
+  questions:{ toRow:q=>{ const r={id:q.id, asker_name:q.askerName||null, asker_role:q.askerRole||null, student_name:q.studentName||null, tutor_name:q.tutorName||null, question:q.question, answer:q.answer||null, status:q.status||'pending', answered_at:q.answeredAt||null}; if(q.createdAt) r.created_at=q.createdAt; return r; },
+    fromRow:r=>({id:r.id, askerName:r.asker_name||'', askerRole:r.asker_role||'', studentName:r.student_name||'', tutorName:r.tutor_name||'', question:r.question||'', answer:r.answer||'', status:r.status||'pending', createdAt:r.created_at||'', answeredAt:r.answered_at||''}) },
   announcements:{ toRow:a=>({id:a.id, text:a.text}),
     fromRow:r=>({id:r.id, text:r.text||''}) },
   activity_log:{ toRow:e=>({id:e.id, kind:e.kind||null, detail:e.detail||null, actor:e.actor||null, created_at:e.createdAt||null}),
     fromRow:r=>({id:r.id, kind:r.kind||'', detail:r.detail||'', actor:r.actor||'', createdAt:r.created_at||''}) }
 };
 /* [table, local db key] — settings + attendance are handled separately. */
-const SB_COLLECTIONS=[['tutors','tutors'],['students','students'],['timetable','timetable'],['homework','homework'],['fee_reminders','fees'],['progress','progress'],['testimonials','testimonials'],['enquiries','enquiries'],['announcements','announcements'],['activity_log','activityLog']];
+const SB_COLLECTIONS=[['tutors','tutors'],['students','students'],['timetable','timetable'],['homework','homework'],['fee_reminders','fees'],['progress','progress'],['testimonials','testimonials'],['enquiries','enquiries'],['announcements','announcements'],['activity_log','activityLog'],['questions','questions']];
 function sbLocalIds(){
   const ids={};
   SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set(db[k].map(x=>x.id)); });
@@ -1645,12 +1764,16 @@ function sbEmptyDB(){
   const d=defaultDB();
   d.tutors=[]; d.students=[]; d.timetable=[]; d.attendance={}; d.attendanceMeta={};
   d.homework=[]; d.fees=[]; d.progress=[]; d.announcements=[]; d.testimonials=[];
-  d.enquiries=[]; d.activityLog=[];
+  d.enquiries=[]; d.activityLog=[]; d.questions=[];
   d.ramadan=null; // null = no 'ramadan' row in the cloud yet; filled below if one exists
   return d;
 }
 async function sbPullRemote(){
-  const [tutors, students, timetable, attRows, homework, fees, progress, testimonials, enquiries, announcements, activity, settingsRows]=await Promise.all([
+  // Questions: the table may not exist yet on the live Supabase (it is
+  // created separately). A failed fetch must NOT fail the whole pull:
+  // it resolves to null here and is handled in sbPullAndMerge.
+  const questionsP=sbFetch('questions?select=*&order=created_at.desc&limit=1000').catch(()=>null);
+  const [tutors, students, timetable, attRows, homework, fees, progress, testimonials, enquiries, announcements, activity, settingsRows, questionsRows]=await Promise.all([
     sbFetch('tutors?select=*&limit=1000'), sbFetch('students?select=*&limit=1000'),
     sbFetch('timetable?select=*&limit=1000'), sbFetch('attendance?select=*&limit=5000'),
     sbFetch('homework?select=*&limit=1000'), sbFetch('fee_reminders?select=*&limit=1000'),
@@ -1658,7 +1781,8 @@ async function sbPullRemote(){
     sbFetch('enquiries?select=*&order=created_at.desc&limit=1000'),
     sbFetch('announcements?select=*&limit=1000'),
     sbFetch('activity_log?select=*&order=created_at.asc&limit=200'),
-    sbFetch('settings?select=*')
+    sbFetch('settings?select=*'),
+    questionsP
   ]);
   const remote=sbEmptyDB();
   remote.tutors=tutors.map(SB_MAP.tutors.fromRow);
@@ -1671,6 +1795,12 @@ async function sbPullRemote(){
   remote.enquiries=enquiries.map(SB_MAP.enquiries.fromRow);
   remote.announcements=announcements.map(SB_MAP.announcements.fromRow);
   remote.activityLog=activity.map(SB_MAP.activity_log.fromRow);
+  // Questions: null means the fetch failed (the table does not exist
+  // yet on the live Supabase). remote.questions stays null so
+  // sbPullAndMerge can keep the local questions instead of wiping
+  // them, and the rest of sync proceeds as normal.
+  if(questionsRows===null){ remote.questions=null; sbQuestionsMissing=true; }
+  else { remote.questions=questionsRows.map(SB_MAP.questions.fromRow); sbQuestionsMissing=false; }
   attRows.forEach(r=>{ (remote.attendance[r.date]=remote.attendance[r.date]||{})[r.student_id]=r.status; });
   settingsRows.forEach(row=>{
     // Admin PIN hash: stored RAW (hex), not JSON. Only a valid SHA-256
@@ -1710,7 +1840,10 @@ async function sbPullRemote(){
   // push writes it to the cloud.
   if(!remote.ramadan && db.ramadan) remote.ramadan=db.ramadan;
   const ids={};
-  SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set(remote[k].map(x=>x.id)); });
+  // remote[k] is null for questions while the table does not exist
+  // yet — treat it as an empty set, never call .map on null.
+  SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set((remote[k]||[]).map(x=>x.id)); });
+  ids.questions = questionsRows===null ? new Set() : new Set(remote.questions.map(x=>x.id));
   ids.attendance=new Set(attRows.map(r=>r.student_id+'|'+r.date));
   ids.settings=new Set(settingsRows.map(r=>r.key));
   return {remote, ids};
@@ -1755,7 +1888,20 @@ function sbDedupeTestimonials(list){
   return {kept:[...byKey.values()], dropped};
 }
 async function sbPullAndMerge(){
+  // Remember whether the questions table was missing before this
+  // pull: if it appears now, the local-only questions must be merged
+  // in (and pushed) instead of being wiped by remote-wins — see the
+  // union below, after the merge.
+  const questionsWasMissing=sbQuestionsMissing;
+  const localQuestionsBefore=db.questions;
   const {remote, ids}=await sbPullRemote();
+  // Questions table missing on the live Supabase (remote.questions is
+  // null): keep this device's local questions so a failed pull can
+  // never wipe them, and the rest of sync proceeds as normal.
+  if(remote.questions===null){
+    remote.questions=db.questions;
+    ids.questions=new Set(db.questions.map(x=>x.id));
+  }
   sbRemoteIds=ids;
   const remoteEmpty=SB_COLLECTIONS.every(([t,k])=>remote[k].length===0) && Object.keys(remote.attendance).length===0 && !ids.settings.size;
   const wasFirstPull=sbFirstPull;
@@ -1780,6 +1926,15 @@ async function sbPullAndMerge(){
     db=sbMergeFirstPull(remote);
   }else{
     db=remote;
+  }
+  // The questions table just appeared (it was missing on an earlier
+  // pull and exists now): union this device's local-only questions
+  // into the merged result and push them to the cloud, instead of
+  // letting remote-wins delete them.
+  if(questionsWasMissing && !sbQuestionsMissing){
+    const seenQ=new Set(db.questions.map(x=>x.id));
+    localQuestionsBefore.forEach(x=>{ if(!seenQ.has(x.id)) db.questions.push(x); });
+    sbPendingPush=true;
   }
   // Dedupe testimonials (paraphrased cloud copies vs verbatim seeds).
   const dd=sbDedupeTestimonials(db.testimonials);
@@ -1814,9 +1969,20 @@ async function sbDeleteIds(table, ids){
 async function sbPush(){
   if(!SB) return;
   for(const [table, key] of SB_COLLECTIONS){
-    await sbUpsert(table, db[key].map(SB_MAP[table].toRow), 'id');
-    const gone=[...(sbRemoteIds[table]||new Set())].filter(id=>!db[key].some(x=>x.id===id));
-    await sbDeleteIds(table, gone);
+    try{
+      await sbUpsert(table, db[key].map(SB_MAP[table].toRow), 'id');
+      const gone=[...(sbRemoteIds[table]||new Set())].filter(id=>!db[key].some(x=>x.id===id));
+      await sbDeleteIds(table, gone);
+    }catch(e){
+      // The questions table may not exist yet on the live Supabase.
+      // A failed questions push must NOT break the rest of sync or
+      // abort the push of the other tables: skip it, remember the
+      // table is missing, and keep the questions local-only until
+      // the table exists (the next pull merges them in — see
+      // sbPullAndMerge). Any other table failing still aborts.
+      if(table==='questions'){ sbQuestionsMissing=true; continue; }
+      throw e;
+    }
   }
   const attRows=[];
   Object.entries(db.attendance||{}).forEach(([date,map])=>Object.entries(map).forEach(([sid,st])=>attRows.push({student_id:sid, date, status:st})));

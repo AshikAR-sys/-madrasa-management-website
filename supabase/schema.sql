@@ -135,6 +135,27 @@ create table if not exists announcements (
   created_at timestamptz default now()
 );
 
+-- Questions (doubts) asked by students and parents to a CHOSEN tutor.
+-- asker_role is 'student' or 'parent'; student_name is the student
+-- asking (or the child, when a parent asks on their behalf); tutor_name
+-- is the tutor the question was sent to (matched by name in the app).
+-- The app scopes "My Questions" by asker name + role, the tutor's
+-- list by tutor name, and the admin sees every row.
+create table if not exists questions (
+  id text primary key default gen_random_uuid()::text,
+  asker_name text,
+  asker_role text check (asker_role in ('student','parent')),
+  student_name text,
+  tutor_name text,
+  question text not null,
+  answer text,
+  status text default 'pending' check (status in ('pending','answered')),
+  created_at timestamptz default now(),
+  answered_at timestamptz
+);
+create index if not exists idx_questions_tutor on questions (tutor_name);
+create index if not exists idx_questions_status on questions (status);
+
 create table if not exists activity_log (
   id text primary key default gen_random_uuid()::text,
   kind text,
@@ -193,6 +214,7 @@ alter table progress enable row level security;
 alter table testimonials enable row level security;
 alter table enquiries enable row level security;
 alter table announcements enable row level security;
+alter table questions enable row level security;
 alter table activity_log enable row level security;
 alter table settings enable row level security;
 
@@ -228,6 +250,9 @@ do $$ begin
   end if;
   if not exists (select 1 from pg_policies where tablename='announcements' and policyname='anon all') then
     create policy "anon all" on announcements for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='questions' and policyname='anon all') then
+    create policy "anon all" on questions for all to anon using (true) with check (true);
   end if;
   if not exists (select 1 from pg_policies where tablename='activity_log' and policyname='anon all') then
     create policy "anon all" on activity_log for all to anon using (true) with check (true);
