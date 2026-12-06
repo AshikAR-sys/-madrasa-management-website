@@ -2,9 +2,7 @@
 
 ![Noor Madrasa — animated banner](assets/banner.svg)
 
-# Noor Madrasa
-
-### Qur'an · Tajweed · Tilawah — a complete management website for a real madrasa
+[![Typing SVG](https://readme-typing-svg.demolab.com?font=Georgia&size=26&duration=3500&pause=1200&color=D4AF37&center=true&vCenter=true&width=650&lines=Qur%27an+%C2%B7+Tajweed+%C2%B7+Tilawah;Learn+with+Nilofar+Mushtaq;8+Tutors+%C2%B7+50+Students+%C2%B7+63+Countries)](https://noor-madrasa.vercel.app/)
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-noor--madrasa.vercel.app-0B2B25?style=for-the-badge&logo=vercel&logoColor=white)](https://noor-madrasa.vercel.app/)
 [![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://noor-madrasa.vercel.app/)
@@ -18,22 +16,72 @@
 
 *Deep emerald + gold liquid-glass design · works on phone and laptop · no build step · free hosting, free database*
 
+| 🎓 Tutors | 👩‍🎓 Students | 🔐 Login roles | 🌍 Countries | 💰 Cost |
+|---:|---:|---:|---:|---:|
+| **8** | **~50** | **4** | **63** | **100% free** |
+
+> A working management tool, not a brochure — the admin runs the whole madrasa from it: students, attendance, homework, fees, progress, marks, questions and enquiries, all synced across devices.
+
 </div>
 
----
+![Divider](assets/divider.svg)
 
 ## 🕌 About the Madrasa
 
 **Noor Madrasa** is the online home and management system for the madrasa run by **Nilofar Mushtaq** ([@_nilofar.mustaq_](https://www.instagram.com/_nilofar.mustaq_)) — Qur'an, Tajweed and Tilawah teaching in Tamil, English and Arabic.
 
-- 👩‍🏫 **8 tutors** · 🎓 **~50 students** · 🌍 admissions open worldwide (63 countries)
 - 📖 **Courses:** Qur'an (Nazra), Tajweed with Tilawah Correction, Hifz, Arabic, Islamic Studies, Duas & Akhlaq, Seerah, Fiqh
 - 💰 **Real fee shown on the site:** Tajweed with Tilawah Correction — **₹400 · Jan–Feb 2-month group class** (other course fees on enquiry)
 - ⭐ **4 verified reviews** from parents and students on the Reviews page
-
-> The site is a working management tool, not a brochure — the admin runs the whole madrasa from it: students, attendance, homework, fees, progress, marks, questions and enquiries, all synced across devices.
+- 🌍 Admissions open worldwide — country selector with dial code on the admission form
 
 ---
+
+## 🎭 Take the tour — one login per role
+
+> Every role has its own **unique animated emblem** — the same picture appears on the login card and next to the name after login. Click each role to see what it can do.
+
+<details>
+<summary><b>🛡️ Admin — Nilofar runs the whole madrasa</b></summary>
+<br>
+<img src="assets/role-admin.svg" width="140" alt="Admin emblem — shield, crescent and key">
+
+**Login:** name `Nilofar` + PIN (only she can log in as Admin — 5 wrong attempts = 5-minute lockout).
+
+**Sees everything:** Dashboard, Students, Attendance, Timetable, Tutors, Homework & Fees, Progress, Marks, Reviews, Enquiries, Instagram, Madrasa Info. Adds tutors, sets every tutor / student / parent PIN, answers any question, edits the Ramadan timetable, posts announcements.
+</details>
+
+<details>
+<summary><b>📖 Tutor — only their own class</b></summary>
+<br>
+<img src="assets/role-tutor.svg" width="140" alt="Tutor emblem — open Qur'an with light rays">
+
+**Login:** name + admin-given PIN.
+
+**Sees only their own class:** their students, timetable slots, homework, progress and marks — plus a Questions tab where students' and parents' doubts addressed to them arrive (with an unanswered-count badge) and they can reply. Never sees another tutor's class.
+</details>
+
+<details>
+<summary><b>🎒 Student — My Profile, everything about me</b></summary>
+<br>
+<img src="assets/role-student.svg" width="140" alt="Student emblem — open book, pencil and star">
+
+**Login:** name + admin-given PIN (only the admin sets it — students can't set or reset their own).
+
+**Lands on My Profile:** what I'm studying (timetable + progress levels), my marks, my homework (Done / Pending), my attendance (Present / Late / Absent), my fees — plus a To-Do list to mark homework finished, and Ask a Question to send a doubt to the tutor I choose.
+</details>
+
+<details>
+<summary><b>👨‍👩‍👧 Parent — Your Child Profile</b></summary>
+<br>
+<img src="assets/role-parent.svg" width="140" alt="Parent emblem — hands sheltering a crescent and star">
+
+**Login:** parent phone number + admin-given Parent PIN.
+
+**Lands on Your Child Profile:** their children's subjects, marks, homework (done or not), attendance and fees — read-only, and only their own children (siblings share the number). No class join links, ever. Can also ask a question to a tutor on their child's behalf.
+</details>
+
+![Divider](assets/divider.svg)
 
 ## ✨ What it does
 
@@ -49,17 +97,6 @@
 | **Instagram** | @_nilofar.mustaq_ — bio, classes, timings |
 | **Tutors** | Tutor names, subjects and qualifications (phone numbers never shown publicly) |
 | **About / Policies** | About, Privacy Policy, Terms of Service, Refund Policy |
-
-### Four portals — one login per role
-
-| Role | Login | Sees |
-|---|---|---|
-| 🛡️ **Admin** | Name `Nilofar` + PIN | Everything: Dashboard, Students, Attendance, Timetable, Tutors, Homework & Fees, Progress, Marks, Reviews, Enquiries, Instagram, Madrasa Info |
-| 📖 **Tutor** | Name + admin-given PIN | Only their own class's students, timetable, homework, progress, marks and questions |
-| 🎒 **Student** | Name + admin-given PIN | **My Profile** — subjects, progress, marks, homework, attendance, fees; My Homework to-do; Ask a Question |
-| 👨‍👩‍👧 **Parent** | Parent phone + admin-given Parent PIN | **Your Child Profile** — their children's subjects, marks, homework, attendance and fees (read-only, no class join links) |
-
-Each role has its own unique image — on the login card and next to the name after login: 🛡️ Admin shield + key · 📖 Tutor's open Qur'an + light · 🎒 Student's book + pencil + star · 👨‍👩‍👧 Parent's hands sheltering a crescent.
 
 ### Management features
 
@@ -79,6 +116,10 @@ Each role has its own unique image — on the login card and next to the name af
 | **Ramadan timetable** | Admin-only Ramadan tab edits the Hijri year, start date and all 30 Sehri / Iftar times — synced to every device |
 | **Announcements** | Admin posts announcements shown on the site |
 
+### 🌙 Ramadan highlight
+
+The public Ramadan page counts down live to Sehri and Iftar, shows the full 30-day table with Ashra markers (Rehmat · Maghfirat · Nijat) and highlights today. Seeded times are estimates for Trichy — the admin corrects them in the portal's Ramadan tab. *(Confirm timings with your local masjid.)*
+
 ### Experience
 
 - 💎 **Liquid-glass UI** — frosted emerald glass, gold rims, soft glow, Apple-like finish
@@ -88,7 +129,7 @@ Each role has its own unique image — on the login card and next to the name af
 - ⚡ **Fast** — renders instantly from a local cache; Supabase sync only rebuilds the page when data actually changed
 - 📱 **Phone + laptop** — same sidebar and layout on every screen size, no overflow
 
----
+![Divider](assets/divider.svg)
 
 ## 🛠️ Tech stack
 
@@ -111,7 +152,12 @@ Each role has its own unique image — on the login card and next to the name af
 │   ├── apple-touch-icon.png
 │   └── favicon.svg
 ├── assets/
-│   └── banner.svg        # Animated banner used at the top of this README
+│   ├── banner.svg        # Animated banner at the top of this README
+│   ├── divider.svg       # Animated gold divider used between sections
+│   ├── role-admin.svg    # Animated Admin emblem
+│   ├── role-tutor.svg    # Animated Tutor emblem
+│   ├── role-student.svg  # Animated Student emblem
+│   └── role-parent.svg   # Animated Parent emblem
 ├── api/config.js         # Vercel Serverless Function — serves Supabase URL + anon key
 ├── supabase/schema.sql   # PostgreSQL schema — 14 tables + RLS policies
 ├── vercel.json           # Security headers, clean URLs
@@ -188,6 +234,8 @@ This is what makes an enquiry sent from any phone show up in the admin portal. T
 ---
 
 <div align="center">
+
+![Divider](assets/divider.svg)
 
 ### 🌙 Noor Madrasa — *Ilm · Iman · Amal*
 

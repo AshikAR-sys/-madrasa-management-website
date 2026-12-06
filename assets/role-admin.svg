@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="Admin — shield, crescent and key">
+  <defs>
+    <radialGradient id="adminGlow" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0" stop-color="#D4AF37" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#D4AF37" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="adminGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F5D67A"/>
+      <stop offset="1" stop-color="#C9A227"/>
+    </linearGradient>
+    <mask id="adminCrescent">
+      <rect width="240" height="240" fill="black"/>
+      <circle cx="120" cy="102" r="17" fill="white"/>
+      <circle cx="127" cy="96" r="15" fill="black"/>
+    </mask>
+  </defs>
+  <rect x="4" y="4" width="232" height="232" rx="52" fill="#0B2B25" stroke="#D4AF37" stroke-width="2"/>
+  <rect x="4" y="4" width="232" height="232" rx="52" fill="url(#adminGlow)"/>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 0 -5; 0 0" dur="4s" repeatCount="indefinite"/>
+    <!-- Shield -->
+    <path d="M120,42 L178,66 V112 C178,154 152,182 120,196 C88,182 62,154 62,112 V66 Z" fill="#0F4C46" stroke="url(#adminGold)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M120,54 L166,73 V112 C166,145 146,168 120,180 C94,168 74,145 74,112 V73 Z" fill="none" stroke="#D4AF37" stroke-width="1" opacity="0.5"/>
+    <!-- Crescent inside shield -->
+    <g fill="url(#adminGold)" mask="url(#adminCrescent)">
+      <circle cx="120" cy="102" r="17"/>
+    </g>
+    <!-- Star beside crescent -->
+    <path d="M146,82 L148,88 L154,90 L148,92 L146,98 L144,92 L138,90 L144,88 Z" fill="#F5D67A">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="2.6s" repeatCount="indefinite"/>
+    </path>
+    <!-- Key -->
+    <g stroke="#D4AF37" stroke-width="4" stroke-linecap="round" fill="none">
+      <circle cx="102" cy="148" r="9"/>
+      <line x1="111" y1="148" x2="152" y2="148"/>
+      <line x1="142" y1="148" x2="142" y2="158"/>
+      <line x1="152" y1="148" x2="152" y2="160"/>
+    </g>
+  </g>
+  <text x="120" y="226" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" letter-spacing="4" fill="#D8C98A">ADMIN</text>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="Tutor — open Qur'an with light rays">
+  <defs>
+    <radialGradient id="tutorGlow" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0" stop-color="#D4AF37" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#D4AF37" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tutorGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F5D67A"/>
+      <stop offset="1" stop-color="#C9A227"/>
+    </linearGradient>
+    <mask id="tutorCrescent">
+      <rect width="240" height="240" fill="black"/>
+      <circle cx="120" cy="52" r="13" fill="white"/>
+      <circle cx="125" cy="48" r="11" fill="black"/>
+    </mask>
+  </defs>
+  <rect x="4" y="4" width="232" height="232" rx="52" fill="#0B2B25" stroke="#D4AF37" stroke-width="2"/>
+  <rect x="4" y="4" width="232" height="232" rx="52" fill="url(#tutorGlow)"/>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 0 -5; 0 0" dur="4.5s" repeatCount="indefinite"/>
+    <!-- Light rays -->
+    <g stroke="#F5D67A" stroke-width="2.5" stroke-linecap="round">
+      <line x1="120" y1="86" x2="120" y2="62"><animate attributeName="opacity" values="0.25;1;0.25" dur="2.2s" repeatCount="indefinite"/></line>
+      <line x1="94" y1="92" x2="82" y2="72"><animate attributeName="opacity" values="0.25;1;0.25" dur="2.2s" begin="0.5s" repeatCount="indefinite"/></line>
+      <line x1="146" y1="92" x2="158" y2="72"><animate attributeName="opacity" values="0.25;1;0.25" dur="2.2s" begin="1s" repeatCount="indefinite"/></line>
+      <line x1="72" y1="104" x2="54" y2="92"><animate attributeName="opacity" values="0.25;1;0.25" dur="2.2s" begin="0.3s" repeatCount="indefinite"/></line>
+      <line x1="168" y1="104" x2="186" y2="92"><animate attributeName="opacity" values="0.25;1;0.25" dur="2.2s" begin="0.8s" repeatCount="indefinite"/></line>
+    </g>
+    <!-- Crescent -->
+    <g fill="url(#tutorGold)" mask="url(#tutorCrescent)">
+      <circle cx="120" cy="52" r="13"/>
+    </g>
+    <!-- Open book -->
+    <path d="M58,128 C82,116 104,118 120,128 C136,118 158,116 182,128 L182,168 C158,156 136,158 120,168 C104,158 82,156 58,168 Z" fill="#123B33" stroke="url(#tutorGold)" stroke-width="3" stroke-linejoin="round"/>
+    <line x1="120" y1="128" x2="120" y2="168" stroke="#D4AF37" stroke-width="2"/>
+    <path d="M70,138 C86,131 100,132 110,138" fill="none" stroke="#D4AF37" stroke-width="1.4" opacity="0.7"/>
+    <path d="M70,150 C86,143 100,144 110,150" fill="none" stroke="#D4AF37" stroke-width="1.4" opacity="0.7"/>
+    <path d="M130,138 C140,132 154,131 170,138" fill="none" stroke="#D4AF37" stroke-width="1.4" opacity="0.7"/>
+    <path d="M130,150 C140,144 154,143 170,150" fill="none" stroke="#D4AF37" stroke-width="1.4" opacity="0.7"/>
+  </g>
+  <text x="120" y="226" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" letter-spacing="4" fill="#D8C98A">TUTOR</text>
+</svg>

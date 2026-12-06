@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="Parent — hands sheltering a crescent and star">
+  <defs>
+    <radialGradient id="parentGlow" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0" stop-color="#D4AF37" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#D4AF37" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="parentGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F5D67A"/>
+      <stop offset="1" stop-color="#C9A227"/>
+    </linearGradient>
+    <mask id="parentCrescent">
+      <rect width="240" height="240" fill="black"/>
+      <circle cx="120" cy="76" r="15" fill="white"/>
+      <circle cx="126" cy="71" r="13" fill="black"/>
+    </mask>
+  </defs>
+  <rect x="4" y="4" width="232" height="232" rx="52" fill="#0B2B25" stroke="#D4AF37" stroke-width="2"/>
+  <rect x="4" y="4" width="232" height="232" rx="52" fill="url(#parentGlow)"/>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0; 0 -5; 0 0" dur="4.5s" begin="1.2s" repeatCount="indefinite"/>
+    <!-- Sheltered crescent + star with glow pulse -->
+    <circle cx="120" cy="76" r="26" fill="#D4AF37" opacity="0.12">
+      <animate attributeName="opacity" values="0.06;0.22;0.06" dur="3.6s" repeatCount="indefinite"/>
+    </circle>
+    <g fill="url(#parentGold)" mask="url(#parentCrescent)">
+      <circle cx="120" cy="76" r="15"/>
+    </g>
+    <path d="M146,56 L148.5,63.5 L156,66 L148.5,68.5 L146,76 L143.5,68.5 L136,66 L143.5,63.5 Z" fill="#F5D67A">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="2.8s" repeatCount="indefinite"/>
+    </path>
+    <!-- Cupped hands -->
+    <path d="M56,128 C62,162 90,188 120,192 L120,176 C96,172 78,154 72,128 Z" fill="url(#parentGold)" opacity="0.95"/>
+    <path d="M184,128 C178,162 150,188 120,192 L120,176 C144,172 162,154 168,128 Z" fill="url(#parentGold)" opacity="0.95"/>
+    <path d="M62,142 C70,166 92,182 112,186" fill="none" stroke="#0B2B25" stroke-width="1.6" opacity="0.6"/>
+    <path d="M178,142 C170,166 148,182 128,186" fill="none" stroke="#0B2B25" stroke-width="1.6" opacity="0.6"/>
+  </g>
+  <text x="120" y="226" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" letter-spacing="4" fill="#D8C98A">PARENT</text>
+</svg>
