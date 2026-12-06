@@ -99,6 +99,7 @@ function enquiryPhone(e){
    paraphrased duplicate from the cloud. */
 let SB=null, sbReady=false, sbFirstPull=true, sbSyncTimer=null, sbPollTimer=null, sbLastError='', sbApplyingRemote=false, sbRemoteIds={};
 let sbQuestionsMissing=false; // true while the live Supabase has no 'questions' table yet (see sbPullRemote/sbPush)
+let sbMarksMissing=false; // true while the live Supabase has no 'marks' table yet (same pattern as questions)
 let sbPushing=false, sbPushQueued=false, sbPendingPush=false;
 /* Retry interval for a failed first pull (30s in production). The
    harness may override it via window.__SB_RETRY_MS__. */
@@ -148,6 +149,10 @@ function defaultDB(){
     // tutor. No seed rows — only real questions asked in the portal.
     // Synced via the Supabase 'questions' table (created separately).
     questions:[],
+    // Marks (test scores) added by the admin/tutor. No seed rows —
+    // only real marks added in the portal. Synced via the Supabase
+    // 'marks' table (created separately).
+    marks:[],
     enquiries:[
       // Real record from the Muse artifact (verified 2026-12-05).
       {id:'seed-enq-1', name:'rasool', parentName:'ashik', age:'', phone:'9080117538', country:'India', dialCode:'91', course:'Arabic', message:'nil', status:'Contacted', guardianConsent:0, createdAt:''}
@@ -166,6 +171,7 @@ let db = loadDB();
 // Older saved data may lack newer collections — fill them in, keep the rest.
 if(!Array.isArray(db.activityLog)) db.activityLog=[];
 if(!Array.isArray(db.questions)) db.questions=[];
+if(!Array.isArray(db.marks)) db.marks=[];
 if(typeof db.adminPinHash!=='string') db.adminPinHash='';
 if(typeof db.enquiriesSeenAt!=='string') db.enquiriesSeenAt='';
 if(!Array.isArray(db.attendanceMeta)) db.attendanceMeta={};
@@ -271,13 +277,17 @@ function tutorByName(n){ return db.tutors.find(t=>t.name.toLowerCase()===String(
    onto a second line at 1280px. Portal Login is NOT in the menu — it is
    a separate peach pill in the header's first row, top right
    (see index.html #headerLogin), always visible on phones and desktop. */
-const TOP_NAV_PAGES=[['home','Home'],['courses','Courses'],['ramadan','Ramadan'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
+const TOP_NAV_PAGES=[['home','Home'],['portal','Dashboard'],['login-student','Student Login'],['courses','Courses'],['ramadan','Ramadan'],['reviews','Reviews'],['admission','Admission'],['instagram','Instagram'],['tutors','Tutors'],['about','About']];
 function renderNav(){
   setMenu(false); /* navigating always closes the menu */
-  const cur=(location.hash||'#/home').replace('#/','').split('/')[0];
+  const cur=(location.hash||'#/home').replace('#/','').split('?')[0].split('/')[0];
   const topHtml=TOP_NAV_PAGES.map(([k,label])=>{
-    const cls=[cur===k?'active':''].filter(Boolean).join(' ');
-    return `<a href="#/${k}" class="${cls}">${label}</a>`;
+    // "Dashboard" goes to the portal dashboard (a logged-out user is
+    // sent to the login page by renderPortal); "Student Login" opens
+    // the login page with the Student role pre-selected.
+    const href=k==='portal'?'#/portal/dashboard':k==='login-student'?'#/login?role=student':'#/'+k;
+    const active=(k==='portal'&&cur==='portal')||(k==='login-student'&&cur==='login')||k===cur;
+    return `<a href="${href}" class="${active?'active':''}">${label}</a>`;
   }).join('');
   const m=$('#hamburgerMenu');
   if(m) m.innerHTML=topHtml;
@@ -312,6 +322,9 @@ function renderHeaderUser(){
     if(hl) hl.classList.add('hidden');
     if(wrap){
       wrap.classList.remove('hidden');
+      // Role avatar: the same role image as the login page, small and
+      // circular inside the chip — it changes with the role.
+      const av=wrap.querySelector('#headerUserAvatar'); if(av){ av.src=ROLE_IMGS[s.role]||ROLE_IMGS.admin; av.alt=s.role.charAt(0).toUpperCase()+s.role.slice(1)+' — '+s.name; }
       const nm=wrap.querySelector('.user-chip-name'); if(nm) nm.textContent=s.name;
       const rl=wrap.querySelector('.user-chip-role'); if(rl) rl.textContent=s.role.toUpperCase();
     }
@@ -332,6 +345,10 @@ function initUserMenu(){
   if(!btn||btn.dataset.init) return;
   btn.dataset.init='1';
   btn.addEventListener('click', e=>{ e.stopPropagation(); setUserMenu(btn.getAttribute('aria-expanded')!=='true'); });
+  // The role avatar sits inside the chip: clicking it opens the same
+  // ▾ menu instead of following the chip's portal link.
+  const av=document.getElementById('headerUserAvatar');
+  if(av && !av.dataset.init){ av.dataset.init='1'; av.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); setUserMenu(btn.getAttribute('aria-expanded')!=='true'); }); }
   document.addEventListener('click', e=>{
     if(btn.getAttribute('aria-expanded')==='true' && !e.target.closest('#userMenu') && !e.target.closest('#userChipCaret')) setUserMenu(false);
   });
@@ -365,7 +382,7 @@ function route(){
   renderNav();
   // The Ramadan countdown ticks on a timer — stop it when leaving the page.
   if(ramadanTimer){ clearInterval(ramadanTimer); ramadanTimer=null; }
-  const hash=(location.hash||'#/home').replace('#/','');
+  const hash=(location.hash||'#/home').replace('#/','').split('?')[0];
   const [page, arg]=hash.split('/');
   const s=getSession();
   if(page==='login') return renderLogin();
@@ -777,6 +794,13 @@ function renderLogin(){
     return `<label for="lName">Parent phone number</label><input id="lName" inputmode="tel" placeholder="Parent WhatsApp number"><label for="lPin">Parent PIN given by admin</label><input id="lPin" type="password" inputmode="numeric">`;
   };
   $('#loginFields').innerHTML=fields();
+  // Menu "Student Login" opens this page with the Student role
+  // pre-selected (hash #/login?role=student). Any of the four roles
+  // may be pre-selected the same way.
+  try{
+    const qp=(location.hash.split('?')[1]||'').split('&');
+    for(const p of qp){ if(p.indexOf('role=')===0){ const r=p.slice(5); if(['admin','tutor','student','parent'].indexOf(r)>=0){ $('#role').value=r; $('#loginFields').innerHTML=fields(); } } }
+  }catch(e){}
   // Role emblem: the image above the form matches the selected role
   // from the moment the page loads and switches instantly on change.
   const setRoleImg=()=>{ const img=$('#loginRoleImg'); if(!img) return; const r=$('#role').value; img.src=ROLE_IMGS[r]||ROLE_IMGS.admin; img.alt=r.charAt(0).toUpperCase()+r.slice(1); };
@@ -859,6 +883,9 @@ function renderLogin(){
     if(!kids.length){ recordFail(); $('#loginErr').textContent='No student found for this parent phone.'; return; }
     if(!kids[0].parentPinHash){ $('#loginErr').textContent='No parent PIN set yet — ask the admin.'; return; }
     if(await sha256(pin)!==kids[0].parentPinHash){ recordFail(); $('#loginErr').textContent='Wrong PIN.'; return; }
+    // Fresh parent login starts on their first child (not a child
+    // selected in an earlier login in this tab).
+    parentProfileChildId=''; parentProfileFor='';
     setSession({role:'parent', name:kids[0].parentName||('Parent of '+kids[0].name), phone:np, v:3}); location.hash='#/portal'; return;
   });
 }
@@ -908,14 +935,16 @@ function markEnquiriesSeen(){
 function renderPortal(s){
   if(!s){ location.hash='#/login'; return; }
   const tabs = s.role==='admin'
-    ? [['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['timetable','Timetable'],['tutors','Tutors'],['homework','Homework & Fees'],['progress','Progress'],['reviews','Reviews'],['enquiries','Enquiries'],['questions','Questions'],['instagram','Instagram'],['ramadan','Ramadan'],['info','Madrasa Info']]
+    ? [['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['timetable','Timetable'],['tutors','Tutors'],['homework','Homework & Fees'],['progress','Progress'],['marks','Marks'],['reviews','Reviews'],['enquiries','Enquiries'],['questions','Questions'],['instagram','Instagram'],['ramadan','Ramadan'],['info','Madrasa Info']]
     : s.role==='tutor'
-    ? [['dashboard','Dashboard'],['students','My Students'],['attendance','Attendance'],['timetable','My Timetable'],['homework','Homework'],['progress','Progress'],['questions','Questions']]
+    ? [['dashboard','Dashboard'],['students','My Students'],['attendance','Attendance'],['timetable','My Timetable'],['homework','Homework'],['progress','Progress'],['marks','Marks'],['questions','Questions']]
     : s.role==='student'
-    ? [['dashboard','My Portal'],['homework','My Homework'],['progress','My Progress'],['questions','Ask a Question']]
-    : [['dashboard','Parent Portal'],['questions','Ask a Question']];
-  const cur=(location.hash.split('/')[2]||'dashboard');
-  const tab = tabs.some(([k])=>k===cur) ? cur : 'dashboard';
+    ? [['profile','My Profile'],['dashboard','My Portal'],['homework','My Homework'],['progress','My Progress'],['questions','Ask a Question']]
+    : [['profile','Your Child Profile'],['dashboard','Parent Portal'],['questions','Ask a Question']];
+  // Students and parents land on their profile; staff land on the dashboard.
+  const defTab=(s.role==='student'||s.role==='parent')?'profile':'dashboard';
+  const cur=(location.hash.split('/')[2]||defTab);
+  const tab = tabs.some(([k])=>k===cur) ? cur : defTab;
   // Opening the Enquiries tab marks everything in it as seen — do it
   // before the sidebar is built so the badge clears in this render.
   if(s.role==='admin' && tab==='enquiries') markEnquiriesSeen();
@@ -933,7 +962,7 @@ function renderPortal(s){
     <div style="height:14px"></div>
     <div class="portal-layout">
       <aside class="portal-sidebar" aria-label="Portal sections">
-        <div class="portal-user"><strong>${esc(s.name)}</strong><span class="pill">${esc(s.role.toUpperCase())}</span></div>
+        <div class="portal-user"><div class="portal-user-row"><img class="portal-user-avatar" src="${ROLE_IMGS[s.role]||ROLE_IMGS.admin}" alt="${esc(s.role)}" width="44" height="44"><strong>${esc(s.name)}</strong></div><span class="pill">${esc(s.role.toUpperCase())}</span></div>
         <nav class="portal-nav">${tabs.map(([k,l])=>{
           const badge=(k==='enquiries' && newEnqCount>0)?`<span class="nav-badge" aria-label="${newEnqCount} new ${newEnqCount===1?'enquiry':'enquiries'}">${newEnqCount}</span>`
             :(k==='questions' && newQCount>0)?`<span class="nav-badge" aria-label="${newQCount} unanswered ${newQCount===1?'question':'questions'}">${newQCount}</span>`:'';
@@ -959,6 +988,8 @@ function scopedStudents(s){
 function renderPortalTab(s, tab){
   const el=$('#portalBody');
   if(tab==='dashboard') return renderDashboard(s, el);
+  if(tab==='profile') return renderProfileTab(s, el);
+  if(tab==='marks') return renderMarksTab(s, el);
   if(tab==='students') return renderStudentsTab(s, el);
   if(tab==='attendance') return renderAttendanceTab(s, el);
   if(tab==='timetable') return renderTimetableTab(s, el);
@@ -1130,6 +1161,122 @@ function renderDashboard(s, el){
   const expA=$('#expAttendance'); if(expA) expA.addEventListener('click', ()=>exportAttendanceCSV(s));
   const expE=$('#expEnquiries'); if(expE) expE.addEventListener('click', ()=>exportEnquiriesCSV());
 }
+/* ---------- My Profile / Your Child Profile ----------
+   One page with ALL of a student's real details: what they study
+   (class timetable + progress levels), marks, homework done/pending,
+   attendance counts + recent records, and fees. Students see only
+   their own data; parents see only their own children (with a child
+   selector when there is more than one). Nothing is invented — an
+   empty section says so plainly. Meeting links are shown only to
+   the enrolled student, never to parents. */
+function marksForStudent(st){ return (db.marks||[]).filter(m=>normQName(m.studentName)===normQName(st.name)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))); }
+function attendanceCounts(studentId){
+  let present=0, late=0, absent=0; const recent=[];
+  Object.keys(db.attendance||{}).sort().forEach(d=>{ const v=db.attendance[d]&&db.attendance[d][studentId]; if(!v) return; if(v==='present') present++; else if(v==='late') late++; else if(v==='absent') absent++; recent.push({date:d, status:v}); });
+  return {present, late, absent, recent:recent.slice(-5).reverse()};
+}
+function profileHTML(st, withLinks){
+  const slots=sortedTimetable(db.timetable.filter(t=>!t.classLevel || t.classLevel===st.classLevel));
+  const subjects=[...new Set(slots.map(t=>t.subject||'').filter(Boolean))];
+  const marks=marksForStudent(st);
+  const hw=[...db.homework.filter(h=>h.studentId===st.id)].sort((a,b)=>String(b.dueDate||'').localeCompare(String(a.dueDate||'')));
+  const fees=db.fees.filter(f=>f.studentId===st.id);
+  const att=attendanceCounts(st.id);
+  return `<div class="card"><h3>👤 ${esc(st.name)}</h3>
+    <p>Class: <strong>${esc(st.classLevel||'—')}</strong> · Age: <strong>${esc(st.age||'—')}</strong></p>
+    <p class="small muted">Parent: ${esc(st.parentName||'—')} · ${esc(st.parentPhone||'—')}${st.address?` · ${esc(st.address)}`:''}</p></div>
+  <div style="height:14px"></div>
+  <div class="card"><h3>📚 What I'm studying</h3>
+    ${subjects.length?`<p>Subjects: <strong>${subjects.map(esc).join(' · ')}</strong></p>`:'<p class="muted">No class times scheduled for your class yet.</p>'}
+    ${classTimesHTML(st, withLinks)}
+    <h4>Progress</h4>${progressSummary(st.id)}</div>
+  <div style="height:14px"></div>
+  <div class="card"><h3>📝 Marks</h3>
+    ${marks.length?`<div class="table-scroll"><table class="marks-table"><thead><tr><th>Subject</th><th>Test</th><th>Marks</th><th>Date</th></tr></thead><tbody>${marks.map(m=>`<tr><td>${esc(m.subject||'—')}</td><td>${esc(m.testName||'—')}</td><td><strong>${esc(m.obtained)}</strong> / ${esc(m.total)}</td><td>${esc(m.date||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No marks added yet — the admin or your tutor adds marks after tests.</p>'}</div>
+  <div style="height:14px"></div>
+  <div class="card"><h3>📋 Homework</h3>
+    ${hw.length?hw.map(h=>{ const overdue=h.status!=='done' && h.dueDate && h.dueDate<todayISO(); return `<p>• <strong>${esc(h.title)}</strong> <span class="pill ${h.status==='done'?'ok':'warn'}">${h.status==='done'?'✅ Done':'⏳ Pending'}</span>${overdue?' <span class="pill warn">Overdue</span>':''} <span class="muted">· Due ${esc(h.dueDate||'—')}${h.status==='done'&&h.completedAt?` · Completed ${esc(String(h.completedAt).slice(0,10))}`:''}</span></p>`; }).join(''):'<p class="muted">No homework assigned yet.</p>'}</div>
+  <div style="height:14px"></div>
+  <div class="card"><h3>🗓️ Attendance</h3>
+    <p><span class="pill ok">✅ Present: ${att.present}</span> <span class="pill">Late: ${att.late}</span> <span class="pill warn">Absent: ${att.absent}</span></p>
+    ${att.recent.length?`<ul>${att.recent.map(r=>`<li>${esc(r.date)} — ${esc(r.status)}</li>`).join('')}</ul>`:'<p class="muted">No attendance marked yet.</p>'}</div>
+  <div style="height:14px"></div>
+  <div class="card"><h3>💰 Fees</h3>
+    ${fees.length?fees.map(f=>{ const overdue=f.status!=='paid' && f.dueDate && f.dueDate<todayISO(); return `<p>• <strong>₹${esc(f.amount)}</strong> (${esc(f.label||'')}) <span class="pill ${f.status==='paid'?'ok':'warn'}">${f.status==='paid'?'✅ Paid':'⏳ Pending'}</span>${overdue?' <span class="pill warn">Overdue</span>':''} <span class="muted">· Due ${esc(f.dueDate||'—')}</span></p>`; }).join(''):'<p class="muted">No fee reminders.</p>'}</div>`;
+}
+let parentProfileChildId='';
+let parentProfileFor=''; // parent phone the child selection belongs to
+function renderProfileTab(s, el){
+  if(s.role==='student'){
+    const st=studentById(s.studentId);
+    if(!st){ el.innerHTML='<div class="card">Student not found.</div>'; return; }
+    el.innerHTML=`<h2>👤 My Profile</h2>${profileHTML(st, true)}`;
+    return;
+  }
+  if(s.role==='parent'){
+    const kids=scopedStudents(s);
+    if(!kids.length){ el.innerHTML='<div class="card">No children found for this phone number.</div>'; return; }
+    // A different parent logging in (same tab) starts on their first
+    // child instead of keeping the previous parent's selection.
+    if(parentProfileFor!==s.phone){ parentProfileFor=s.phone; parentProfileChildId=''; }
+    if(!kids.some(k=>k.id===parentProfileChildId)) parentProfileChildId=kids[0].id;
+    const st=studentById(parentProfileChildId)||kids[0];
+    el.innerHTML=`<h2>👤 Your Child Profile</h2>
+    ${kids.length>1?`<div class="card"><label>Child</label><select id="profChild">${kids.map(k=>`<option value="${k.id}" ${k.id===st.id?'selected':''}>${esc(k.name)}</option>`).join('')}</select></div><div style="height:14px"></div>`:''}
+    ${profileHTML(st, false)}`;
+    const sel=$('#profChild'); if(sel) sel.addEventListener('change', ()=>{ parentProfileChildId=sel.value; renderPortalTab(s,'profile'); });
+    return;
+  }
+  el.innerHTML='<div class="card">This page is for students and parents.</div>';
+}
+/* ---------- Marks (test scores) ----------
+   Admin and tutors add / edit / delete marks per student; tutors only
+   their own class's students (scopedStudents). Students and parents
+   see marks read-only in My Profile / Your Child Profile. */
+function renderMarksTab(s, el){
+  if(s.role!=='admin' && s.role!=='tutor'){ el.innerHTML='<div class="card">Marks are managed by the admin and tutors.</div>'; return; }
+  const students=scopedStudents(s);
+  let editingMkId=null;
+  const listHTML=(fStu='')=>{
+    const rows=(db.marks||[]).filter(m=>students.some(x=>normQName(x.name)===normQName(m.studentName)) && (!fStu || normQName(m.studentName)===normQName(fStu))).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    if(!rows.length) return '<p class="muted">No marks yet — add one above.</p>';
+    return `<div class="table-scroll"><table class="marks-table"><thead><tr><th>Student</th><th>Subject</th><th>Test</th><th>Marks</th><th>Date</th><th></th></tr></thead><tbody>${rows.map(m=>`<tr><td>${esc(m.studentName)}</td><td>${esc(m.subject||'—')}</td><td>${esc(m.testName||'—')}</td><td><strong>${esc(m.obtained)}</strong> / ${esc(m.total)}</td><td>${esc(m.date||'—')}</td><td><button type="button" class="secondary" data-mkedit="${m.id}">Edit</button> <button type="button" class="danger" data-mkdel="${m.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;
+  };
+  el.innerHTML=`<h2>📝 Marks ${s.role==='tutor'?'(your class only)':''}</h2>
+  <p class="muted">Add test marks per student. Students and parents see them read-only in My Profile / Your Child Profile.</p>
+  <div class="card"><h3 id="mkFormTitle">Add marks</h3>
+    <label>Student</label><select id="mkStudent">${students.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}${x.classLevel?` — ${esc(x.classLevel)}`:''}</option>`).join('')}</select>
+    <div class="form-row"><div><label>Subject</label><input id="mkSubject" placeholder="e.g. Tajweed"></div><div><label>Test name</label><input id="mkTest" placeholder="e.g. Monthly test"></div></div>
+    <div class="form-row"><div><label>Marks obtained</label><input id="mkObtained" type="number" min="0" step="any"></div><div><label>Total marks</label><input id="mkTotal" type="number" min="1" step="any"></div></div>
+    <label>Date</label><input id="mkDate" type="date" value="${todayISO()}">
+    <p id="mkErr" class="small error"></p>
+    <div style="height:10px"></div><button type="button" id="mkSave">Save marks</button></div>
+  <div style="height:14px"></div>
+  <div class="card"><h3>All marks</h3>
+    <label>Student</label><select id="mkFilter"><option value="">All students</option>${students.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select>
+    <div id="mkList">${listHTML()}</div></div>`;
+  const bindList=()=>{
+    document.querySelectorAll('[data-mkedit]').forEach(b=>b.addEventListener('click', ()=>{ const m=(db.marks||[]).find(x=>x.id===b.dataset.mkedit); if(!m) return; editingMkId=m.id; $('#mkFormTitle').textContent='Edit marks'; $('#mkStudent').value=m.studentName; $('#mkSubject').value=m.subject||''; $('#mkTest').value=m.testName||''; $('#mkObtained').value=m.obtained; $('#mkTotal').value=m.total; $('#mkDate').value=m.date||''; $('#mkSave').textContent='Save changes'; }));
+    document.querySelectorAll('[data-mkdel]').forEach(b=>b.addEventListener('click', ()=>{ if(!confirm('Delete these marks?')) return; const m=(db.marks||[]).find(x=>x.id===b.dataset.mkdel); db.marks=(db.marks||[]).filter(x=>x.id!==b.dataset.mkdel); saveDB(db); if(m) logActivity('marks', 'Marks deleted for '+m.studentName+': '+(m.subject||'')+' — '+(m.testName||''), s.name); renderPortalTab(s,'marks'); }));
+  };
+  bindList();
+  $('#mkFilter').addEventListener('change', ()=>{ $('#mkList').innerHTML=listHTML($('#mkFilter').value); bindList(); });
+  $('#mkSave').addEventListener('click', ()=>{
+    const studentName=$('#mkStudent').value, subject=$('#mkSubject').value.trim(), testName=$('#mkTest').value.trim();
+    const obtained=Number($('#mkObtained').value), total=Number($('#mkTotal').value), date=$('#mkDate').value;
+    const err=$('#mkErr');
+    if(!studentName){ err.textContent='Choose a student.'; return; }
+    if(!subject){ err.textContent='Subject is required.'; return; }
+    if(!testName){ err.textContent='Test name is required.'; return; }
+    if(isNaN(obtained) || obtained<0){ err.textContent='Enter the marks obtained.'; return; }
+    if(isNaN(total) || total<=0){ err.textContent='Enter the total marks.'; return; }
+    if(obtained>total){ err.textContent='Marks obtained cannot be more than the total marks.'; return; }
+    err.textContent='';
+    if(editingMkId){ const m=(db.marks||[]).find(x=>x.id===editingMkId); if(m){ m.studentName=studentName; m.subject=subject; m.testName=testName; m.obtained=obtained; m.total=total; m.date=date; saveDB(db); logActivity('marks', 'Marks updated for '+studentName+': '+subject+' — '+testName+' ('+obtained+'/'+total+')', s.name); } }
+    else { db.marks.push({id:uid(), studentName, subject, testName, obtained, total, date, addedBy:s.name, createdAt:new Date().toISOString()}); saveDB(db); logActivity('marks', 'Marks added for '+studentName+': '+subject+' — '+testName+' ('+obtained+'/'+total+')', s.name); }
+    editingMkId=null; toast('Marks saved.'); renderPortalTab(s,'marks');
+  });
+}
 function renderStudentsTab(s, el){
   const students=scopedStudents(s); const isAdmin=s.role==='admin';
   const classes=[...new Set(db.students.map(x=>x.classLevel||'').filter(Boolean))].sort();
@@ -1248,7 +1395,7 @@ function renderTimetableTab(s, el){
     const shareMsg=`Noor Madrasa class reminder: ${t.subject} (${t.classLevel||''}) on ${t.day} at ${t.time}${t.tutor?` with ${t.tutor}`:''}.${t.meetingLink?` Join: ${t.meetingLink}`:''}`;
     return `<div class="card" style="margin-bottom:10px"><strong>${esc(t.day)} ${esc(t.time)}</strong> — ${esc(t.subject)} (${esc(t.classLevel||'')})<br>
     <span class="small muted">Tutor: ${esc(t.tutor||'')} · ${t.capacity? (seats>0? seats+' seat(s) left':'Class full') : ''}</span>
-    ${isAdmin && t.meetingLink?`<br><span class="small">Meeting link: <a href="${esc(t.meetingLink)}" target="_blank" rel="noopener">${esc(t.meetingLink)}</a></span>`:''}
+    ${isAdmin && t.meetingLink?`<br><span class="small" style="overflow-wrap:anywhere">Meeting link: <a href="${esc(t.meetingLink)}" target="_blank" rel="noopener">${esc(t.meetingLink)}</a></span>`:''}
     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
     ${isAdmin?`<a href="https://wa.me/?text=${encodeURIComponent(shareMsg)}" target="_blank" rel="noopener"><button type="button" class="terra">💬 Share on WhatsApp</button></a> <button type="button" class="danger" data-ttdel="${t.id}">Delete</button>`:''}</div></div>`; }).join('') || '<div class="card">No timetable slots yet.</div>'}
   ${isAdmin?`<div class="card"><h3>Add slot</h3><div class="form-row"><div><label>Day</label><input id="ttDay" placeholder="Monday"></div><div><label>Time</label><input id="ttTime" placeholder="4:30 PM – 5:30 PM"></div></div>
@@ -1745,13 +1892,15 @@ const SB_MAP={
     fromRow:r=>({id:r.id, name:r.name, parentName:r.parent_name||'', age:(r.age===null||r.age===undefined)?'':r.age, phone:r.phone, country:r.country||'', dialCode:r.dial_code||'', course:r.course||'', message:r.message||'', guardianConsent:r.guardian_consent?1:0, status:r.status||'New', createdAt:r.created_at||''}) },
   questions:{ toRow:q=>{ const r={id:q.id, asker_name:q.askerName||null, asker_role:q.askerRole||null, student_name:q.studentName||null, tutor_name:q.tutorName||null, question:q.question, answer:q.answer||null, status:q.status||'pending', answered_at:q.answeredAt||null}; if(q.createdAt) r.created_at=q.createdAt; return r; },
     fromRow:r=>({id:r.id, askerName:r.asker_name||'', askerRole:r.asker_role||'', studentName:r.student_name||'', tutorName:r.tutor_name||'', question:r.question||'', answer:r.answer||'', status:r.status||'pending', createdAt:r.created_at||'', answeredAt:r.answered_at||''}) },
+  marks:{ toRow:m=>{ const r={id:m.id, student_name:m.studentName||null, subject:m.subject||null, test_name:m.testName||null, marks_obtained:sbNum(m.obtained), total_marks:sbNum(m.total), date:m.date||null, added_by:m.addedBy||null}; if(m.createdAt) r.created_at=m.createdAt; return r; },
+    fromRow:r=>({id:r.id, studentName:r.student_name||'', subject:r.subject||'', testName:r.test_name||'', obtained:(r.marks_obtained===null||r.marks_obtained===undefined)?'':r.marks_obtained, total:(r.total_marks===null||r.total_marks===undefined)?'':r.total_marks, date:r.date||'', addedBy:r.added_by||'', createdAt:r.created_at||''}) },
   announcements:{ toRow:a=>({id:a.id, text:a.text}),
     fromRow:r=>({id:r.id, text:r.text||''}) },
   activity_log:{ toRow:e=>({id:e.id, kind:e.kind||null, detail:e.detail||null, actor:e.actor||null, created_at:e.createdAt||null}),
     fromRow:r=>({id:r.id, kind:r.kind||'', detail:r.detail||'', actor:r.actor||'', createdAt:r.created_at||''}) }
 };
 /* [table, local db key] — settings + attendance are handled separately. */
-const SB_COLLECTIONS=[['tutors','tutors'],['students','students'],['timetable','timetable'],['homework','homework'],['fee_reminders','fees'],['progress','progress'],['testimonials','testimonials'],['enquiries','enquiries'],['announcements','announcements'],['activity_log','activityLog'],['questions','questions']];
+const SB_COLLECTIONS=[['tutors','tutors'],['students','students'],['timetable','timetable'],['homework','homework'],['fee_reminders','fees'],['progress','progress'],['testimonials','testimonials'],['enquiries','enquiries'],['announcements','announcements'],['activity_log','activityLog'],['questions','questions'],['marks','marks']];
 function sbLocalIds(){
   const ids={};
   SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set(db[k].map(x=>x.id)); });
@@ -1764,16 +1913,17 @@ function sbEmptyDB(){
   const d=defaultDB();
   d.tutors=[]; d.students=[]; d.timetable=[]; d.attendance={}; d.attendanceMeta={};
   d.homework=[]; d.fees=[]; d.progress=[]; d.announcements=[]; d.testimonials=[];
-  d.enquiries=[]; d.activityLog=[]; d.questions=[];
+  d.enquiries=[]; d.activityLog=[]; d.questions=[]; d.marks=[];
   d.ramadan=null; // null = no 'ramadan' row in the cloud yet; filled below if one exists
   return d;
 }
 async function sbPullRemote(){
-  // Questions: the table may not exist yet on the live Supabase (it is
+  // Marks: the table may not exist yet on the live Supabase (it is
   // created separately). A failed fetch must NOT fail the whole pull:
   // it resolves to null here and is handled in sbPullAndMerge.
+  const marksP=sbFetch('marks?select=*&order=date.desc&limit=1000').catch(()=>null);
   const questionsP=sbFetch('questions?select=*&order=created_at.desc&limit=1000').catch(()=>null);
-  const [tutors, students, timetable, attRows, homework, fees, progress, testimonials, enquiries, announcements, activity, settingsRows, questionsRows]=await Promise.all([
+  const [tutors, students, timetable, attRows, homework, fees, progress, testimonials, enquiries, announcements, activity, settingsRows, questionsRows, marksRows]=await Promise.all([
     sbFetch('tutors?select=*&limit=1000'), sbFetch('students?select=*&limit=1000'),
     sbFetch('timetable?select=*&limit=1000'), sbFetch('attendance?select=*&limit=5000'),
     sbFetch('homework?select=*&limit=1000'), sbFetch('fee_reminders?select=*&limit=1000'),
@@ -1782,7 +1932,8 @@ async function sbPullRemote(){
     sbFetch('announcements?select=*&limit=1000'),
     sbFetch('activity_log?select=*&order=created_at.asc&limit=200'),
     sbFetch('settings?select=*'),
-    questionsP
+    questionsP,
+    marksP
   ]);
   const remote=sbEmptyDB();
   remote.tutors=tutors.map(SB_MAP.tutors.fromRow);
@@ -1801,6 +1952,12 @@ async function sbPullRemote(){
   // them, and the rest of sync proceeds as normal.
   if(questionsRows===null){ remote.questions=null; sbQuestionsMissing=true; }
   else { remote.questions=questionsRows.map(SB_MAP.questions.fromRow); sbQuestionsMissing=false; }
+  // Marks: null means the fetch failed (the table does not exist yet
+  // on the live Supabase). remote.marks stays null so sbPullAndMerge
+  // can keep the local marks instead of wiping them, and the rest of
+  // sync proceeds as normal.
+  if(marksRows===null){ remote.marks=null; sbMarksMissing=true; }
+  else { remote.marks=marksRows.map(SB_MAP.marks.fromRow); sbMarksMissing=false; }
   attRows.forEach(r=>{ (remote.attendance[r.date]=remote.attendance[r.date]||{})[r.student_id]=r.status; });
   settingsRows.forEach(row=>{
     // Admin PIN hash: stored RAW (hex), not JSON. Only a valid SHA-256
@@ -1844,6 +2001,7 @@ async function sbPullRemote(){
   // yet — treat it as an empty set, never call .map on null.
   SB_COLLECTIONS.forEach(([t,k])=>{ ids[t]=new Set((remote[k]||[]).map(x=>x.id)); });
   ids.questions = questionsRows===null ? new Set() : new Set(remote.questions.map(x=>x.id));
+  ids.marks = marksRows===null ? new Set() : new Set(remote.marks.map(x=>x.id));
   ids.attendance=new Set(attRows.map(r=>r.student_id+'|'+r.date));
   ids.settings=new Set(settingsRows.map(r=>r.key));
   return {remote, ids};
@@ -1894,6 +2052,8 @@ async function sbPullAndMerge(){
   // union below, after the merge.
   const questionsWasMissing=sbQuestionsMissing;
   const localQuestionsBefore=db.questions;
+  const marksWasMissing=sbMarksMissing;
+  const localMarksBefore=db.marks;
   const {remote, ids}=await sbPullRemote();
   // Questions table missing on the live Supabase (remote.questions is
   // null): keep this device's local questions so a failed pull can
@@ -1901,6 +2061,12 @@ async function sbPullAndMerge(){
   if(remote.questions===null){
     remote.questions=db.questions;
     ids.questions=new Set(db.questions.map(x=>x.id));
+  }
+  // Marks table missing (remote.marks is null): same — keep this
+  // device's local marks so a failed pull can never wipe them.
+  if(remote.marks===null){
+    remote.marks=db.marks;
+    ids.marks=new Set(db.marks.map(x=>x.id));
   }
   sbRemoteIds=ids;
   const remoteEmpty=SB_COLLECTIONS.every(([t,k])=>remote[k].length===0) && Object.keys(remote.attendance).length===0 && !ids.settings.size;
@@ -1934,6 +2100,15 @@ async function sbPullAndMerge(){
   if(questionsWasMissing && !sbQuestionsMissing){
     const seenQ=new Set(db.questions.map(x=>x.id));
     localQuestionsBefore.forEach(x=>{ if(!seenQ.has(x.id)) db.questions.push(x); });
+    sbPendingPush=true;
+  }
+  // The marks table just appeared (it was missing on an earlier pull
+  // and exists now): union this device's local-only marks into the
+  // merged result and push them to the cloud, instead of letting
+  // remote-wins delete them.
+  if(marksWasMissing && !sbMarksMissing){
+    const seenM=new Set(db.marks.map(x=>x.id));
+    localMarksBefore.forEach(x=>{ if(!seenM.has(x.id)) db.marks.push(x); });
     sbPendingPush=true;
   }
   // Dedupe testimonials (paraphrased cloud copies vs verbatim seeds).
@@ -1981,6 +2156,9 @@ async function sbPush(){
       // the table exists (the next pull merges them in — see
       // sbPullAndMerge). Any other table failing still aborts.
       if(table==='questions'){ sbQuestionsMissing=true; continue; }
+      // Same for marks: a failed marks push must NOT break the rest
+      // of sync or abort the push of the other tables.
+      if(table==='marks'){ sbMarksMissing=true; continue; }
       throw e;
     }
   }

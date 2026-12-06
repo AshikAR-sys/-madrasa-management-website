@@ -156,6 +156,25 @@ create table if not exists questions (
 create index if not exists idx_questions_tutor on questions (tutor_name);
 create index if not exists idx_questions_status on questions (status);
 
+-- Marks (test scores) added by the admin or a tutor for a student.
+-- student_name is the student's name (matched by name in the app,
+-- like questions match tutor_name). Students and parents see marks
+-- read-only in My Profile / Your Child Profile; tutors only add
+-- marks for their own class's students.
+create table if not exists marks (
+  id text primary key default gen_random_uuid()::text,
+  student_name text,
+  subject text,
+  test_name text,
+  marks_obtained numeric,
+  total_marks numeric,
+  date text,
+  added_by text,
+  created_at timestamptz default now()
+);
+create index if not exists idx_marks_student on marks (student_name);
+create index if not exists idx_marks_date on marks (date);
+
 create table if not exists activity_log (
   id text primary key default gen_random_uuid()::text,
   kind text,
@@ -215,6 +234,7 @@ alter table testimonials enable row level security;
 alter table enquiries enable row level security;
 alter table announcements enable row level security;
 alter table questions enable row level security;
+alter table marks enable row level security;
 alter table activity_log enable row level security;
 alter table settings enable row level security;
 
@@ -253,6 +273,9 @@ do $$ begin
   end if;
   if not exists (select 1 from pg_policies where tablename='questions' and policyname='anon all') then
     create policy "anon all" on questions for all to anon using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename='marks' and policyname='anon all') then
+    create policy "anon all" on marks for all to anon using (true) with check (true);
   end if;
   if not exists (select 1 from pg_policies where tablename='activity_log' and policyname='anon all') then
     create policy "anon all" on activity_log for all to anon using (true) with check (true);
