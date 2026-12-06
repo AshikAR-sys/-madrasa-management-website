@@ -101,6 +101,7 @@ let SB=null, sbReady=false, sbFirstPull=true, sbSyncTimer=null, sbPollTimer=null
 let sbQuestionsMissing=false; // true while the live Supabase has no 'questions' table yet (see sbPullRemote/sbPush)
 let sbMarksMissing=false; // true while the live Supabase has no 'marks' table yet (same pattern as questions)
 let sbLeaveMissing=false; // true while the live Supabase has no 'leave_requests' table yet (same pattern as questions/marks)
+let sbStudentsMissing=false; // true while a students push failed (e.g. the live Supabase has no 'subjects' column yet) — local subject assignments are kept, not wiped (see sbPullAndMerge)
 let sbPushing=false, sbPushQueued=false, sbPendingPush=false;
 /* Retry interval for a failed first pull (30s in production). The
    harness may override it via window.__SB_RETRY_MS__. */
@@ -1103,7 +1104,7 @@ function renderPortal(s){
   const tabs = s.role==='admin'
     ? [['dashboard','Dashboard'],['students','Students'],['attendance','Attendance'],['timetable','Timetable'],['tutors','Tutors'],['homework','Homework & Fees'],['progress','Progress'],['marks','Marks'],['reviews','Reviews'],['enquiries','Enquiries'],['questions','Questions'],['leave','Leave Requests'],['instagram','Instagram'],['ramadan','Ramadan'],['info','Madrasa Info']]
     : s.role==='tutor'
-    ? [['dashboard','Dashboard'],['students','My Students'],['attendance','Attendance'],['timetable','My Timetable'],['homework','Homework'],['progress','Progress'],['marks','Marks'],['questions','Questions'],['leave','Leave Requests']]
+    ? [['dashboard','Dashboard'],['students','My Students'],['mysubjects','My Subjects'],['attendance','Attendance'],['timetable','My Timetable'],['homework','Homework'],['progress','Progress'],['marks','Marks'],['questions','Questions'],['leave','Leave Requests']]
     : s.role==='student'
     ? [['profile','My Profile'],['dashboard','My Portal'],['homework','My Homework'],['progress','My Progress'],['questions','Ask a Question'],['leave','Apply for Leave']]
     : [['profile','Your Child Profile'],['dashboard','Parent Portal'],['questions','Ask a Question'],['leave','Apply for Leave']];
@@ -1155,6 +1156,50 @@ function scopedStudents(s){
   if(s.role==='parent') return db.students.filter(x=>normPhone(x.parentPhone||'')===s.phone);
   return [];
 }
+/* ---------- Subjects per student (admin assigns; tutors see by subject) ----------
+   The 8 subjects the madrasa teaches (same names as the Courses page).
+   A student's subjects live on the student row as one comma-separated
+   string (subjects column, set by the admin in the Students tab).
+   Tutors type their subject as free text, so matching is by a
+   normalised key, not exact text: 'Tajweed' matches 'Tajweed with
+   Tilawah Correction', 'Qur'an' matches 'Qur’an (Nazra)'. Older
+   cached rows have no subjects at all — that is treated as "no
+   subjects yet", never an error. */
+const SUBJECT_NAMES=['Qur’an (Nazra)','Tajweed with Tilawah Correction','Hifz','Arabic','Islamic Studies','Duas & Akhlaq','Seerah','Fiqh'];
+function subjectKey(name){
+  const s=String(name||'').toLowerCase().replace(/[’‘`]/g,"'").replace(/'/g,'');
+  if(!s.trim()) return '';
+  if(s.includes('tajweed')||s.includes('tilawah')) return 'tajweed';
+  if(s.includes('hifz')) return 'hifz';
+  if(s.includes('arabic')) return 'arabic';
+  if(s.includes('islamic')) return 'islamic';
+  if(s.includes('dua')||s.includes('akhlaq')) return 'duas';
+  if(s.includes('seerah')) return 'seerah';
+  if(s.includes('fiqh')) return 'fiqh';
+  if(s.includes('quran')||s.includes('nazra')) return 'quran';
+  return s.replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+}
+function subjectDisplayName(key){
+  return SUBJECT_NAMES.find(x=>subjectKey(x)===key)||null;
+}
+function studentSubjects(st){
+  if(!st) return [];
+  const raw=st.subjects;
+  const arr=Array.isArray(raw)?raw:String(raw||'').split(',');
+  return arr.map(x=>String(x).trim()).filter(Boolean);
+}
+function tutorSubjectKeys(t){
+  if(!t||!t.subject) return [];
+  const seen=new Set(); const out=[];
+  String(t.subject).split(',').map(p=>p.trim()).filter(Boolean).forEach(label=>{
+    const key=subjectKey(label);
+    if(key && !seen.has(key)){ seen.add(key); out.push({key, label}); }
+  });
+  return out;
+}
+function studentsForSubjectKey(key){
+  return db.students.filter(x=>studentSubjects(x).some(n=>subjectKey(n)===key));
+}
 
 /* ---------- Portal tabs ---------- */
 function renderPortalTab(s, tab){
@@ -1163,6 +1208,7 @@ function renderPortalTab(s, tab){
   if(tab==='profile') return renderProfileTab(s, el);
   if(tab==='marks') return renderMarksTab(s, el);
   if(tab==='students') return renderStudentsTab(s, el);
+  if(tab==='mysubjects') return renderMySubjectsTab(s, el);
   if(tab==='attendance') return renderAttendanceTab(s, el);
   if(tab==='timetable') return renderTimetableTab(s, el);
   if(tab==='tutors') return renderTutorsTab(s, el);
@@ -1188,8 +1234,8 @@ function downloadCSV(filename, header, rows){
 }
 function exportStudentsCSV(s){
   const list=scopedStudents(s);
-  downloadCSV('students.csv', ['Name','Age','Class','Parent Name','Parent Phone','Login PIN set','Parent PIN set'],
-    list.map(x=>[x.name, x.age||'', x.classLevel||'', x.parentName||'', x.parentPhone||'', x.pinHash?'Yes':'No', x.parentPinHash?'Yes':'No']));
+  downloadCSV('students.csv', ['Name','Age','Class','Subjects','Parent Name','Parent Phone','Login PIN set','Parent PIN set'],
+    list.map(x=>[x.name, x.age||'', x.classLevel||'', studentSubjects(x).join('; '), x.parentName||'', x.parentPhone||'', x.pinHash?'Yes':'No', x.parentPinHash?'Yes':'No']));
 }
 function exportAttendanceCSV(s, onlyDate){
   const list=scopedStudents(s); const byId={}; list.forEach(x=>byId[x.id]=x.name);
@@ -1350,6 +1396,7 @@ function attendanceCounts(studentId){
 }
 function profileHTML(st, withLinks){
   const slots=sortedTimetable(db.timetable.filter(t=>!t.classLevel || t.classLevel===st.classLevel));
+  const assigned=studentSubjects(st);
   const subjects=[...new Set(slots.map(t=>t.subject||'').filter(Boolean))];
   const marks=marksForStudent(st);
   const hw=[...db.homework.filter(h=>h.studentId===st.id)].sort((a,b)=>String(b.dueDate||'').localeCompare(String(a.dueDate||'')));
@@ -1360,7 +1407,7 @@ function profileHTML(st, withLinks){
     <p class="small muted">Parent: ${esc(st.parentName||'—')} · ${esc(st.parentPhone||'—')}${st.address?` · ${esc(st.address)}`:''}</p></div>
   <div style="height:14px"></div>
   <div class="card"><h3>📚 What I'm studying</h3>
-    ${subjects.length?`<p>Subjects: <strong>${subjects.map(esc).join(' · ')}</strong></p>`:'<p class="muted">No class times scheduled for your class yet.</p>'}
+    ${assigned.length?`<p>Subjects: <strong>${assigned.map(esc).join(' · ')}</strong></p>`:subjects.length?`<p>Subjects (from timetable): <strong>${subjects.map(esc).join(' · ')}</strong></p>`:'<p class="muted">No subjects assigned yet — the admin assigns subjects in the Students tab.</p>'}
     ${classTimesHTML(st, withLinks)}
     <h4>Progress</h4>${progressSummary(st.id)}</div>
   <div style="height:14px"></div>
@@ -1467,6 +1514,7 @@ function renderStudentsTab(s, el){
     $('#stuList').innerHTML=list.map(st=>`<div class="card" style="margin-bottom:10px">
       <strong>${esc(st.name)}</strong> <span class="muted">· ${esc(st.classLevel||'')} · Age ${esc(st.age||'')}</span><br>
       <span class="small muted">Parent: ${esc(st.parentName||'')} · ${esc(st.parentPhone||'')}${st.address?` · ${esc(st.address)}`:''}</span><br>
+      <span class="small">Subjects: ${studentSubjects(st).length?esc(studentSubjects(st).join(' · ')):'<span class="muted">No subjects assigned yet</span>'}</span><br>
       <span class="pill ${st.pinHash?'ok':'warn'}">${st.pinHash?'Login PIN set':'No login PIN'}</span>
       <span class="pill ${st.parentPinHash?'ok':'warn'}">${st.parentPinHash?'Parent PIN set':'No parent PIN'}</span>
       ${isAdmin?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
@@ -1508,10 +1556,13 @@ function renderStudentsTab(s, el){
       <div class="form-row"><div><label>Class / Level</label><input id="nsClass" placeholder="e.g. Level 1" value="${esc(st?st.classLevel:'')}"></div><div><label>Parent name</label><input id="nsParent" value="${esc(st?st.parentName:'')}"></div></div>
       <label>Parent phone (WhatsApp)</label><input id="nsPhone" inputmode="tel" value="${esc(st?st.parentPhone:'')}">
       <label>Address (optional)</label><input id="nsAddress" value="${esc(st?st.address:'')}">
+      <label>Subjects (tick all this student takes)</label>
+      <div class="subj-checks">${SUBJECT_NAMES.map(n=>`<label><input type="checkbox" class="nsSubject" value="${esc(n)}" ${(st?studentSubjects(st):[]).some(x=>subjectKey(x)===subjectKey(n))?'checked':''}> ${esc(n)}</label>`).join('')}</div>
       <div style="height:10px"></div><button type="button" id="nsSave">${st?'Save changes':'Save student'}</button></div>`;
     $('#nsSave').addEventListener('click', ()=>{
       const name=$('#nsName').value.trim(); if(!name){ toast('Name is required.'); return; }
-      const vals={name, age:$('#nsAge').value, classLevel:$('#nsClass').value.trim(), parentName:$('#nsParent').value.trim(), parentPhone:$('#nsPhone').value.trim(), address:$('#nsAddress').value.trim()};
+      const subjects=[...document.querySelectorAll('.nsSubject:checked')].map(c=>c.value).join(', ');
+      const vals={name, age:$('#nsAge').value, classLevel:$('#nsClass').value.trim(), parentName:$('#nsParent').value.trim(), parentPhone:$('#nsPhone').value.trim(), address:$('#nsAddress').value.trim(), subjects};
       if(editingId){ const st2=studentById(editingId); Object.assign(st2, vals); saveDB(db); logActivity('student', 'Student updated: '+name+' ('+(vals.classLevel||'')+')'); toast('Student updated.'); }
       else { db.students.push({id:uid(), ...vals, pinHash:'', parentPinHash:'', notes:''}); saveDB(db); logActivity('student', 'Student added: '+name+' ('+(vals.classLevel||'')+')'); toast('Student added. Set their PIN from the list.'); }
       editingId=null; renderPortalTab(s,'students');
@@ -1522,6 +1573,33 @@ function renderStudentsTab(s, el){
   $('#stuSearch').addEventListener('input', e=>draw(e.target.value, $('#stuClassFilter').value));
   $('#stuClassFilter').addEventListener('change', e=>draw($('#stuSearch').value, e.target.value));
   if(isAdmin) $('#addStudentBtn').addEventListener('click', ()=>{ editingId=null; openStuForm(null); });
+}
+/* ---------- Tutor: My Subjects ----------
+   Students grouped BY SUBJECT: for each subject this tutor teaches,
+   the students who take that subject (name + class). A tutor sees
+   ONLY students taking their own subject(s) — never students of
+   other subjects. Class-based scoping for homework / progress /
+   marks / questions / leave is untouched; this tab only ADDS the
+   subject view. (The tutor's existing "My Students" tab stays
+   class-scoped, exactly as before.) */
+function renderMySubjectsTab(s, el){
+  if(s.role!=='tutor'){ el.innerHTML='<div class="card">This page is for tutors.</div>'; return; }
+  const t=db.tutors.find(x=>x.id===s.tutorId);
+  if(!t){ el.innerHTML='<div class="card">Tutor profile not found — please ask the admin to check your tutor record.</div>'; return; }
+  const keys=tutorSubjectKeys(t);
+  if(!keys.length){
+    el.innerHTML=`<h2>📚 My Subjects</h2><div class="card"><p>Your subject is not set — please ask the admin to set it in the Tutors tab.</p><p class="muted">Once the admin sets your subject, the students taking that subject will be listed here, grouped by subject.</p></div>`;
+    return;
+  }
+  const groups=keys.map(({key, label})=>{
+    const name=subjectDisplayName(key)||label;
+    const list=studentsForSubjectKey(key).sort((a,b)=>a.name.localeCompare(b.name));
+    return {name, list};
+  });
+  el.innerHTML=`<h2>📚 My Subjects</h2>
+  <p class="muted">Students taking your subject${keys.length>1?'s':''}, grouped by subject. Only students taking your subject${keys.length>1?'s':''} are shown here.</p>
+  ${groups.map(g=>`<div class="card" style="margin-bottom:12px"><h3>${esc(g.name)} (${g.list.length})</h3>
+    ${g.list.length?`<ul>${g.list.map(st=>`<li><strong>${esc(st.name)}</strong> <span class="muted">· ${esc(st.classLevel||'No class')}</span></li>`).join('')}</ul>`:`<p class="muted">No students assigned to this subject yet — the admin can assign subjects in the Students tab.</p>`}</div>`).join('')}`;
 }
 function renderAttendanceTab(s, el){
   const students=scopedStudents(s);
@@ -2164,8 +2242,8 @@ function sbCanon(v){ if(v===null||typeof v!=='object') return JSON.stringify(v);
 const SB_MAP={
   tutors:{ toRow:t=>({id:t.id, name:t.name, subject:t.subject||null, qualification:t.qualification||null, class_level:t.classLevel||null, phone:t.phone||null, bio:t.bio||null, pin_hash:t.pinHash||null}),
     fromRow:r=>({id:r.id, name:r.name, subject:r.subject||'', qualification:r.qualification||'', classLevel:r.class_level||'', phone:r.phone||'', bio:r.bio||'', pinHash:r.pin_hash||''}) },
-  students:{ toRow:s=>({id:s.id, name:s.name, age:sbInt(s.age), class_level:s.classLevel||null, parent_name:s.parentName||null, parent_phone:s.parentPhone||null, address:s.address||null, login_pin_hash:s.pinHash||null, parent_pin_hash:s.parentPinHash||null, notes:s.notes||null}),
-    fromRow:r=>({id:r.id, name:r.name, age:(r.age===null||r.age===undefined)?'':r.age, classLevel:r.class_level||'', parentName:r.parent_name||'', parentPhone:r.parent_phone||'', address:r.address||'', pinHash:r.login_pin_hash||'', parentPinHash:r.parent_pin_hash||'', notes:r.notes||''}) },
+  students:{ toRow:s=>({id:s.id, name:s.name, age:sbInt(s.age), class_level:s.classLevel||null, parent_name:s.parentName||null, parent_phone:s.parentPhone||null, address:s.address||null, subjects:s.subjects||null, login_pin_hash:s.pinHash||null, parent_pin_hash:s.parentPinHash||null, notes:s.notes||null}),
+    fromRow:r=>({id:r.id, name:r.name, age:(r.age===null||r.age===undefined)?'':r.age, classLevel:r.class_level||'', parentName:r.parent_name||'', parentPhone:r.parent_phone||'', address:r.address||'', subjects:Array.isArray(r.subjects)?r.subjects.join(', '):(r.subjects||''), pinHash:r.login_pin_hash||'', parentPinHash:r.parent_pin_hash||'', notes:r.notes||''}) },
   timetable:{ toRow:t=>({id:t.id, day:t.day, time:t.time, subject:t.subject||null, class_level:t.classLevel||null, tutor:t.tutor||null, capacity:sbInt(t.capacity), meeting_link:t.meetingLink||null}),
     fromRow:r=>({id:r.id, day:r.day, time:r.time, subject:r.subject||'', classLevel:r.class_level||'', tutor:r.tutor||'', capacity:(r.capacity===null||r.capacity===undefined)?0:r.capacity, meetingLink:r.meeting_link||''}) },
   homework:{ toRow:h=>({id:h.id, student_id:h.studentId, title:h.title, details:h.details||null, due_date:h.dueDate||null, status:h.status||'open', completed_at:h.completedAt||null, completed_by:h.completedBy||null, whatsapp_sent:h.whatsappSent?1:0}),
@@ -2355,6 +2433,7 @@ async function sbPullAndMerge(){
   const localMarksBefore=db.marks;
   const leaveWasMissing=sbLeaveMissing;
   const localLeaveBefore=db.leaveRequests;
+  const localStudentsBefore=db.students;
   const {remote, ids}=await sbPullRemote();
   // Questions table missing on the live Supabase (remote.questions is
   // null): keep this device's local questions so a failed pull can
@@ -2400,6 +2479,20 @@ async function sbPullAndMerge(){
     db=sbMergeFirstPull(remote);
   }else{
     db=remote;
+  }
+  // The students push failed (the live Supabase has no 'subjects'
+  // column yet): the pull's remote rows carry no subjects, so restore
+  // this device's local subject assignments instead of letting
+  // remote-wins wipe them. Only fills in subjects the cloud left
+  // blank — a subject set in the cloud wins. The push is retried
+  // (sbPendingPush) and succeeds once the column exists.
+  if(sbStudentsMissing){
+    const localById=new Map(localStudentsBefore.map(x=>[x.id, x]));
+    db.students.forEach(st=>{
+      const loc=localById.get(st.id);
+      if(loc && studentSubjects(loc).length && !studentSubjects(st).length) st.subjects=loc.subjects;
+    });
+    sbPendingPush=true;
   }
   // The questions table just appeared (it was missing on an earlier
   // pull and exists now): union this device's local-only questions
@@ -2465,6 +2558,7 @@ async function sbPush(){
       await sbUpsert(table, db[key].map(SB_MAP[table].toRow), 'id');
       const gone=[...(sbRemoteIds[table]||new Set())].filter(id=>!db[key].some(x=>x.id===id));
       await sbDeleteIds(table, gone);
+      if(table==='students') sbStudentsMissing=false; // students push worked — the 'subjects' column exists
     }catch(e){
       // The questions table may not exist yet on the live Supabase.
       // A failed questions push must NOT break the rest of sync or
@@ -2479,6 +2573,13 @@ async function sbPush(){
       // Same for leave_requests: a failed leave push must NOT break
       // the rest of sync or abort the push of the other tables.
       if(table==='leave_requests'){ sbLeaveMissing=true; continue; }
+      // Same for students: a failed students push (e.g. the live
+      // Supabase has no 'subjects' column yet — the upsert sends a
+      // column the cloud does not know) must NOT break the rest of
+      // sync or abort the push of the other tables. Local subject
+      // assignments are kept (see sbPullAndMerge) and pushed once
+      // the column exists.
+      if(table==='students'){ sbStudentsMissing=true; continue; }
       throw e;
     }
   }

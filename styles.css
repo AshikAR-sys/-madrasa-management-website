@@ -169,6 +169,12 @@ th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--card-border)
 label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
 .checkbox-row{display:flex;gap:10px;align-items:flex-start;margin:12px 0}
 .checkbox-row input{width:auto;margin-top:4px}
+/* Subjects checkboxes in the Add/Edit student form (admin assigns
+   which subjects each student takes): two columns on desktop, one
+   column on phones so nothing overflows. */
+.subj-checks{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:6px}
+.subj-checks label{display:flex;gap:8px;align-items:center;font-weight:400;margin:0}
+.subj-checks input{width:auto;margin:0}
 .footer{margin-top:40px;padding:26px 18px;border-top:1px solid var(--card-border);color:var(--muted)}
 .footer a{color:inherit}
 /* No bottom navigation bar anywhere: the top nav carries all pages on
@@ -287,6 +293,8 @@ label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
   .hero .cta-row a{width:100%;max-width:320px}
   .hero .cta-row a button{width:100%}
   .brand-name{font-size:17px}
+  /* Subjects checkboxes: one column on narrow phones */
+  .subj-checks{grid-template-columns:1fr}
   /* Tighter header gaps so hamburger + brand + Portal Login + Theme
      icon all fit on one row at 360px. */
   .topbar{gap:6px;padding:8px 10px}

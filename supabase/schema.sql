@@ -36,8 +36,11 @@ create table if not exists students (
   login_pin_hash text,        -- SHA-256 hash only, never a plain PIN
   parent_pin_hash text,       -- SHA-256 hash only
   notes text,
+  subjects text,              -- comma-separated subject names, set by the admin in the Students tab
   created_at timestamptz default now()
 );
+-- Live projects created before this column existed need it added:
+alter table students add column if not exists subjects text;
 create index if not exists idx_students_class on students (class_level);
 create index if not exists idx_students_parent_phone on students (parent_phone);
 
