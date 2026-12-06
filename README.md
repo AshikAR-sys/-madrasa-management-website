@@ -1,54 +1,126 @@
-# Noor Madrasa — Madrasa Management Website
+<div align="center">
 
-Full management website for Noor Madrasa (Nilofar Mustaq, @_nilofar.mustaq_ — Tajweed teaching in Tamil).
-Glass UI, deep teal + terracotta, readable in light and dark mode, responsive on mobile.
+![Noor Madrasa — animated banner](assets/banner.svg)
 
-## What is in this repo
+# Noor Madrasa
 
-- `index.html` — public pages + portal shell (hash routing, separate pages)
-- `styles.css` — glass UI, deep teal `#0F4C46` + terracotta `#B96A3B` on warm porcelain
-- `app.js` — all logic, no framework, no API keys, no secrets, no hardcoded PIN
-- `public/favicon.svg`
-- `supabase/schema.sql` — PostgreSQL schema for the Supabase upgrade
-- `vercel.json` — security headers, clean URLs
-- `.env.example` — placeholders only
+### Qur'an · Tajweed · Tilawah — a complete management website for a real madrasa
 
-## Public pages (separate)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-noor--madrasa.vercel.app-0B2B25?style=for-the-badge&logo=vercel&logoColor=white)](https://noor-madrasa.vercel.app/)
+[![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://noor-madrasa.vercel.app/)
+[![Supabase](https://img.shields.io/badge/Database-Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
+[![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://noor-madrasa.vercel.app/)
+[![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://noor-madrasa.vercel.app/)
+[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://noor-madrasa.vercel.app/)
+[![100% Free](https://img.shields.io/badge/Hosting-100%25%20Free-D4AF37?style=for-the-badge)](https://noor-madrasa.vercel.app/)
 
-Home · Reviews · Admission · Instagram · Tutors · About · Privacy Policy · Terms of Service · Refund Policy — plus a page-not-found fallback.
+**[🌐 Visit the live website →](https://noor-madrasa.vercel.app/)**
 
-## Roles
+*Deep emerald + gold liquid-glass design · works on phone and laptop · no build step · free hosting, free database*
+
+</div>
+
+---
+
+## 🕌 About the Madrasa
+
+**Noor Madrasa** is the online home and management system for the madrasa run by **Nilofar Mushtaq** ([@_nilofar.mustaq_](https://www.instagram.com/_nilofar.mustaq_)) — Qur'an, Tajweed and Tilawah teaching in Tamil, English and Arabic.
+
+- 👩‍🏫 **8 tutors** · 🎓 **~50 students** · 🌍 admissions open worldwide (63 countries)
+- 📖 **Courses:** Qur'an (Nazra), Tajweed with Tilawah Correction, Hifz, Arabic, Islamic Studies, Duas & Akhlaq, Seerah, Fiqh
+- 💰 **Real fee shown on the site:** Tajweed with Tilawah Correction — **₹400 · Jan–Feb 2-month group class** (other course fees on enquiry)
+- ⭐ **4 verified reviews** from parents and students on the Reviews page
+
+> The site is a working management tool, not a brochure — the admin runs the whole madrasa from it: students, attendance, homework, fees, progress, marks, questions and enquiries, all synced across devices.
+
+---
+
+## ✨ What it does
+
+### Public website
+
+| Page | What visitors see |
+|---|---|
+| **Home** | Hero, live stats, 8 programmes, 7-step learning pathway, why families choose us, FAQ, hadith |
+| **Courses** | 8 detailed course cards with level filter (Beginners / Levels 1–4 / Hifz / Advanced) |
+| **Ramadan** | Live countdown to Sehri / Iftar, 30-day Sehri–Iftar table with Ashra markers (Ramadan 1448 AH, expected 9 Feb – 10 Mar 2027) |
+| **Reviews** | 4 verified Instagram reviews with star ratings |
+| **Admission** | Worldwide admission form — country selector with dial code, guardian consent required |
+| **Instagram** | @_nilofar.mustaq_ — bio, classes, timings |
+| **Tutors** | Tutor names, subjects and qualifications (phone numbers never shown publicly) |
+| **About / Policies** | About, Privacy Policy, Terms of Service, Refund Policy |
+
+### Four portals — one login per role
 
 | Role | Login | Sees |
 |---|---|---|
-| **Admin** | Name `Nilofar` + PIN | Everything: Dashboard, Students, Attendance, Timetable, Tutors, Homework & Fees, Progress, Reviews, Enquiries, Instagram, Madrasa Info |
-| **Tutor** | Name + PIN (set on this device) | Only their own class's students, timetable, homework and progress |
-| **Student** | Name + PIN given by admin | Only their own portal: My Homework to-do, My Progress, My Fees, class timetable |
-| **Parent** | Parent phone + Parent PIN given by admin | Only their children (same phone number): attendance, progress, homework, fees — read-only, no class join links |
+| 🛡️ **Admin** | Name `Nilofar` + PIN | Everything: Dashboard, Students, Attendance, Timetable, Tutors, Homework & Fees, Progress, Marks, Reviews, Enquiries, Instagram, Madrasa Info |
+| 📖 **Tutor** | Name + admin-given PIN | Only their own class's students, timetable, homework, progress, marks and questions |
+| 🎒 **Student** | Name + admin-given PIN | **My Profile** — subjects, progress, marks, homework, attendance, fees; My Homework to-do; Ask a Question |
+| 👨‍👩‍👧 **Parent** | Parent phone + admin-given Parent PIN | **Your Child Profile** — their children's subjects, marks, homework, attendance and fees (read-only, no class join links) |
 
-## Features
+Each role has its own unique image — on the login card and next to the name after login: 🛡️ Admin shield + key · 📖 Tutor's open Qur'an + light · 🎒 Student's book + pencil + star · 👨‍👩‍👧 Parent's hands sheltering a crescent.
 
-- **Dashboard** — student/tutor counts, present today, new enquiries, needs-attention strip
-- **Students** — add/edit/delete, search, parent name + WhatsApp number, admin-only Set/Change Student PIN and Parent PIN (stored only as SHA-256 hashes, never shown again)
-- **Attendance** — Present / Late / Absent per date, Mark-all-present, history
-- **Timetable** — weekly slots, capacity + seats-left / “Class full”, meeting link (https only) shown **only** in the enrolled student's own portal, never on public pages
-- **Tutors** — list with qualifications, admin add/delete
-- **Homework & Fees** — admin assigns homework per student and fee reminders (₹, month, due date); green WhatsApp button opens `wa.me` to the parent number with the message pre-filled (one tap to send); homework done / fees paid; overdue highlighted
-- **Homework completion board** — student marks homework done in their portal To-Do; admin/tutor see ✅ Completed (who, when, by student or staff) vs ⏳ Not yet completed, scoped by class for tutors
-- **Progress Tracker** — Tajweed, Hifz / Surah Memorization, Quran Reading, Arabic, Akhlaq & Duas — levels 1–5 with note + date, per-student latest level and history
-- **Reviews** — 4 verified Instagram reviews, each on its own card with star rating. Paraphrased summaries from the reel by @_nilofar.mustaq_ (29 Jan 2026): aakilafazil ×2 (parent), thansheelatariq_ (student), afi___yah (student). Full wording is on Instagram; **no screenshots are claimed in this repo**.
-- **Enquiries / Admission** — guardian consent is required, duplicate open enquiries from the same phone (normalised, +91/spaces ignored) are blocked with a friendly message; admin follows up with New / Contacted / Joined / Closed + one-tap WhatsApp
-- **Instagram** — links to @_nilofar.mustaq_ (5,030 followers, 179 posts, verified 3 Dec 2026). Bio: “Learn Quran, Tajweed & Tilawah. BSc Mathematics, MSc, MBA (UK).” Class: Tajweed with Tilawah Correction, Jan–Feb 2-month group class, fee ₹400.
-- **Login security** — 5 wrong attempts = 5-minute lockout; admin login is server-style checked in-app and is Nilofar-only; stale sessions are dropped.
+### Management features
 
-## What is NOT in this repo (on purpose)
+| Feature | How it works |
+|---|---|
+| **Dashboard** | Student / tutor counts, present today, new enquiries, needs-attention strip, attendance trend |
+| **Students** | Add / edit / delete, search, class filter, parent name + WhatsApp number, CSV export — admin-only Set / Change / Remove PIN |
+| **Attendance** | Present / Late / Absent per date, mark-all-present, history, per-date CSV |
+| **Timetable** | Weekly slots, class capacity with seats-left / “Class full” — meeting links shown **only** in the enrolled student's own portal, never on public pages |
+| **Homework & Fees** | Admin assigns homework per student; fee reminders (₹, month, due date); one-tap WhatsApp button opens `wa.me` to the parent number with the message pre-filled; homework done / fees paid; overdue highlighted |
+| **Homework completion** | Students mark homework done in their To-Do; admin / tutor see a ✅ Completed vs ⏳ Not yet completed board (tutors: own class only) |
+| **Progress Tracker** | Tajweed, Hifz / Surah Memorization, Qur'an Reading, Arabic, Akhlaq & Duas — levels 1–5 with note + date, latest level and full history |
+| **Marks** | Admin / tutors (own class only) add, edit and delete marks per student — subject, test, obtained / total, date; students and parents see them in their profile |
+| **Ask a Question** | Students and parents ask a doubt and choose which tutor it goes to — it appears in that tutor's Questions tab (with an unanswered-count badge); the tutor replies, the asker sees the reply; admin sees and can reply to all |
+| **Enquiries** | Admission enquiries with New / Contacted / Joined / Closed status, duplicate open enquiries from the same phone blocked, new-enquiry badge + dashboard alert, Call + one-tap WhatsApp |
+| **Reviews** | Admin manages the 4 verified reviews; each shown with its screenshot on the public Reviews page |
+| **Ramadan timetable** | Admin-only Ramadan tab edits the Hijri year, start date and all 30 Sehri / Iftar times — synced to every device |
+| **Announcements** | Admin posts announcements shown on the site |
 
-- **No contact details invented.** No WhatsApp number, email or phone for the madrasa was verified. Add them in the app (Admin → Madrasa Info) — they then show in the footer / About / Admission. Do not invent them.
-- **No tutor/student names invented.** The lists start empty; the admin adds the real 8 tutors and ~50 students.
-- **No PIN is hardcoded.** See “Admin PIN setup” below.
-- **No automatic WhatsApp/email sending.** WhatsApp is one-tap `wa.me` links. Fully automatic background WhatsApp needs a WhatsApp Business API / Twilio account (not connected); automatic email needs a provider (Gmail is connected in Muse, but this static build has no server to send from — use Supabase Edge Functions or a Vercel Serverless Function when you upgrade).
+### Experience
 
-## Run locally
+- 💎 **Liquid-glass UI** — frosted emerald glass, gold rims, soft glow, Apple-like finish
+- 🌙 **Islamic animations** — twinkling stars and floating crescents in the background, gold crescent sparkles at the cursor and a star ripple on click
+- 🍔 **Hamburger menu** on the left, Portal Login always top-right, Dashboard + Student Login in the menu
+- 🔐 **Sessions that behave** — refresh keeps you logged in, closing the tab logs you out, auto-logout after 10 minutes idle
+- ⚡ **Fast** — renders instantly from a local cache; Supabase sync only rebuilds the page when data actually changed
+- 📱 **Phone + laptop** — same sidebar and layout on every screen size, no overflow
+
+---
+
+## 🛠️ Tech stack
+
+| Layer | Choice |
+|---|---|
+| Frontend | Vanilla HTML + CSS + JavaScript — **no framework, no build step** |
+| Styling | Hand-written CSS, liquid-glass design tokens, responsive at 360 / 390 / 414 / 1280 px |
+| Database | **Supabase** (PostgreSQL, free tier) — 14 tables, Row Level Security on, keys served at runtime by a Vercel Serverless Function (`api/config.js`) — never committed to git |
+| Hosting | **Vercel Hobby (free)** — static files + one serverless function, auto-deploys on every push to `main` |
+| Data fallback | Works fully on `localStorage` when Supabase is not configured; syncs to the cloud when it is |
+
+### Project structure
+
+```
+├── index.html            # Public pages + portal shell (hash routing)
+├── app.js                # All logic — no framework, no API keys, no secrets
+├── styles.css            # Liquid-glass UI
+├── public/
+│   ├── favicon.png       # Gold ن (Noon) site icon
+│   ├── apple-touch-icon.png
+│   └── favicon.svg
+├── assets/
+│   └── banner.svg        # Animated banner used at the top of this README
+├── api/config.js         # Vercel Serverless Function — serves Supabase URL + anon key
+├── supabase/schema.sql   # PostgreSQL schema — 14 tables + RLS policies
+├── vercel.json           # Security headers, clean URLs
+└── .env.example          # Placeholders only — no real values
+```
+
+---
+
+## 🚀 Run locally
 
 ```bash
 npm run dev    # serves on http://localhost:5173
@@ -56,124 +128,71 @@ npm run dev    # serves on http://localhost:5173
 npm test       # node --check app.js
 ```
 
-Data is cached in the browser (`localStorage`, key `noor_madrasa_db_v1`) so the site renders instantly and works offline. When Supabase is configured (see below), that cache syncs to the shared cloud database — enquiries, students, attendance, homework, fees, progress, tutors and reviews are then the same on every device. Clearing site data clears only the local cache; the cloud copy stays.
+Data is cached in the browser (`localStorage`, key `noor_madrasa_db_v1`), so the site renders instantly and works offline. When Supabase is configured (below), that cache syncs to the shared cloud database — enquiries, students, attendance, homework, fees, progress, marks, questions, tutors and reviews are then the same on every device. Clearing site data clears only the local cache; the cloud copy stays.
 
-## Admin PIN setup
+---
+
+## 🔑 Admin PIN setup
 
 1. Choose a 4–6 digit PIN. Do **not** put it in git, chat, or code.
 2. First run in the app: log in as Admin / Nilofar with your chosen PIN once.
-   - **With Supabase live:** that first login stores only the SHA-256 hash in the
-     shared database (settings table, key `admin_pin_hash`). The same PIN then
-     works on every device, and a fresh device **cannot** set its own admin PIN
-     — it must log in with the PIN you set. To change it later, use Admin →
-     Madrasa Info → “Change admin PIN” (the current PIN is required).
-   - **Without Supabase:** the hash is stored only in that browser (localStorage
-     key `noor_admin_hash`), so the PIN must be set again on each device — and
-     on a fresh device anyone could set one. Connect Supabase for the shared lock.
-3. There is no build step, so no environment variable is read — `ADMIN_PIN_HASH`
-   does nothing in this static build and must be left empty (see `.env.example`).
+   - **With Supabase live:** that first login stores only the SHA-256 hash in the shared database (settings table, key `admin_pin_hash`). The same PIN then works on every device, and a fresh device **cannot** set its own admin PIN — it must log in with the PIN you set. To change it later, use Admin → Madrasa Info → “Change admin PIN” (the current PIN is required).
+   - **Without Supabase:** the hash is stored only in that browser, so the PIN must be set again on each device.
+3. There is no build step, so no environment variable is read — `ADMIN_PIN_HASH` does nothing in this static build and must be left empty (see `.env.example`).
 
-If you lose the PIN, delete the `admin_pin_hash` row in Supabase → Table Editor →
-settings (or clear the site data for that browser when Supabase is not connected)
-and set it again on first login (admin only). Deleting the row lets the next
-first login set a new PIN — so only do this yourself, never share the dashboard.
+If you lose the PIN, delete the `admin_pin_hash` row in Supabase → Table Editor → settings and set it again on first login (admin only). Only do this yourself — never share the dashboard.
 
-## Deploy to Vercel (public website)
+**Login security:** 5 wrong attempts = 5-minute lockout. Only Nilofar can log in as Admin. Student, tutor and parent PINs are set by the admin only, stored only as SHA-256 hashes, and never shown again.
 
-1. Push this folder to GitHub: `AshikAR-sys/madrasa-management-website`, branch `main`.
-   ```bash
-   git init && git add . && git commit -m "Noor Madrasa — deployable build"
-   git branch -M main
-   git remote add origin https://github.com/AshikAR-sys/madrasa-management-website.git
-   git push -u origin main
-   ```
-   (If the repo was just created empty on github.com, the push above works. Do not push `.env` — it is gitignored.)
-2. In Vercel: **Add New → Project → Import** the repo. Framework: **Other**. Build command: leave empty (static). Output directory: `.` (root).
-3. Environment variables: none needed for the standalone build. For shared cross-device data, set `SUPABASE_URL` + `SUPABASE_ANON_KEY` (see “Supabase” below) and redeploy.
-4. Deploy. Vercel gives you a `https://…vercel.app` link. Add a custom domain in Vercel → Settings → Domains when you have one; Vercel issues HTTPS automatically.
-5. Test: open the public link, check Home / Reviews / Admission / Login, log in as Admin, add one test student, set a PIN, log out, log in as that student.
+---
 
-## Supabase — shared data across all devices (setup)
+## ☁️ Supabase — shared data across all devices (setup)
 
-This is what makes an enquiry sent from any phone show up in the admin
-portal. The site has no build step, so the keys are **not** baked into
-the files: at run time the app calls `/api/config.js` (a Vercel
-Serverless Function in this repo) which reads `SUPABASE_URL` and
-`SUPABASE_ANON_KEY` from Vercel env vars. Without those vars the site
-keeps working exactly as before, on localStorage only (data on one
-device). The footer shows “✓ Synced — shared across devices” when
-Supabase is live, or “Data on this device only” when it is not.
+This is what makes an enquiry sent from any phone show up in the admin portal. The keys are **not** baked into the files: at runtime the app calls `/api/config.js`, which reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` from Vercel env vars. Without those vars the site keeps working exactly as before, on localStorage only. The footer shows “✓ Synced — shared across devices” when Supabase is live, or “Data on this device only” when it is not.
 
-Exact steps:
+1. **Create a Supabase project** (free tier is enough): https://supabase.com → New project → pick a name, a database password (save it), a region close to India (e.g. Mumbai / Singapore) → Create.
+2. **Run the schema:** Dashboard → SQL Editor → New query → paste the whole `supabase/schema.sql` → Run. It creates all 14 tables and enables Row Level Security.
+3. **Copy the keys:** Dashboard → Settings → API → copy the **Project URL** and the **anon / public key** (NOT the service-role key).
+4. **Set Vercel env vars:** Vercel → project `noor-madrasa` → Settings → Environment Variables → add `SUPABASE_URL` and `SUPABASE_ANON_KEY` for **Production** → Save.
+5. **Redeploy:** Vercel → Deployments → ⋯ on the latest deployment → Redeploy (env vars only apply to new deployments).
+6. **Verify cross-device sync:** Phone A submits a test enquiry → Phone B (admin) sees it in Enquiries within ~60 seconds (reload to see it at once) → delete it from the admin portal → it disappears from Phone A too.
 
-1. **Create a Supabase project** (free tier is enough): https://supabase.com
-   → New project → pick a name, a database password (save it), a region
-   close to India (e.g. Mumbai / Singapore) → Create.
-2. **Run the schema:** Supabase Dashboard → SQL Editor → New query →
-   paste the whole `supabase/schema.sql` → Run. It creates all tables
-   and enables Row Level Security (see the honest note below).
-3. **Copy the keys:** Dashboard → Settings → API → copy the **Project
-   URL** and the **anon / public key** (NOT the service-role key).
-4. **Set Vercel env vars:** Vercel → project `noor-madrasa` → Settings →
-   Environment Variables → add `SUPABASE_URL` = the Project URL and
-   `SUPABASE_ANON_KEY` = the anon key, for **Production** → Save.
-5. **Redeploy:** Vercel → Deployments → ⋯ on the latest deployment →
-   Redeploy (env vars only apply to new deployments).
-6. **Verify cross-device sync** (do this before telling parents):
-   - Phone A (any browser): open the site → Admission → submit a test
-     enquiry with your own number.
-   - Phone B (admin's phone): open the site → Portal Login → Admin →
-     Enquiries — the test enquiry must be there within ~60 seconds
-     (the site re-pulls every minute; reload the page to see it at once).
-   - Delete the test enquiry from the admin portal, then check Phone A
-     again — it must be gone there too.
-   - Footer must say “✓ Synced — shared across devices” on both phones.
-7. **First-sync rule:** the FIRST device to open the site after Supabase
-   is connected uploads its local data to the cloud (seeds: student
-   ashik, enquiry rasool, the 4 reviews). Open the site first on the
-   device that has the most complete data. After that, the cloud wins:
-   a delete made on one device propagates to the others on their next
-   pull. Two devices editing the same record at the same moment: the
-   last save wins.
+> **Honest note — read this:** Row Level Security is ON, but the site has **no Supabase Auth login** yet — it uses its own PIN logins, and the portal talks to Supabase with the same anonymous key as the public pages. So anyone who reads the anon key out of the site's JavaScript can read and write every row through the Supabase API directly, including the PIN hashes (SHA-256 of a 4–6 digit PIN — brute-forceable offline). Inside the app, only Nilofar can log in as admin — but the app cannot stop a direct API write with the anon key. Do not call the data “fully secure”. Real admin-only protection is a future upgrade: Supabase Auth + policies that check `auth.uid()` + server-side PIN verification. Until then, the sync is convenient and shared, not locked down.
 
-### Supabase security — read this honestly
+---
 
-Row Level Security is ON, but the site has **no Supabase Auth login** —
-it uses its own PIN logins, and the portal talks to Supabase with the
-same anonymous key as the public pages. So anyone who reads the anon
-key out of the site's JavaScript can read and write every row through
-the Supabase API directly. That includes the student/parent PIN hashes
-(SHA-256 of a 4–6 digit PIN — brute-forceable offline by a determined
-person) **and the admin PIN hash** (settings row `admin_pin_hash` — also
-SHA-256 of a 4–6 digit PIN, so the same brute-force warning applies,
-and someone with the anon key could overwrite that row directly and
-lock the admin out). Inside the app, only Nilofar can log in as admin
-and only she can change the PIN (current PIN required) — but the app
-cannot stop a direct API write with the anon key. Do not tell anyone
-the data is “fully secure”. Real admin-only protection is a future
-upgrade: Supabase Auth (admin signs in with email) + policies that
-check `auth.uid()` + server-side PIN verification. Until then, the sync
-is convenient and shared, not locked down.
+## ✅ Manual test checklist
 
-## Manual test checklist
-
-- [ ] Home, Reviews, Admission, Instagram, Tutors, About, Privacy, Terms, Refund all load, no console errors, mobile bottom nav works
-- [ ] Admission without guardian consent is rejected; same phone twice is blocked
-- [ ] Admin login: wrong name/PIN rejected; correct Nilofar + PIN opens Dashboard; 5 wrong tries locks for 5 minutes
-- [ ] Add a student → set student PIN → log out → log in as that student with name + PIN → only their portal shows
-- [ ] Parent login with parent phone + Parent PIN shows only their children, no join links
-- [ ] Tutor login shows only their class's students
+- [ ] Home, Courses, Ramadan, Reviews, Admission, Instagram, Tutors, About all load — no console errors, no mobile overflow
+- [ ] Admission without guardian consent is rejected; the same phone twice is blocked
+- [ ] Admin login: wrong name / PIN rejected; correct Nilofar + PIN opens the Dashboard; 5 wrong tries lock for 5 minutes
+- [ ] Add a student → set student PIN → log out → log in as that student → only their portal shows, landing on **My Profile**
+- [ ] Parent login with parent phone + Parent PIN shows only their children, landing on **Your Child Profile**
+- [ ] Tutor login shows only their class's students, questions and marks
 - [ ] Attendance: mark Present, reload — it persists
 - [ ] Homework: admin assigns → student marks “I Finished This” → Completion Board shows them under Completed
-- [ ] Fees: create reminder → WhatsApp button opens wa.me to the parent number with the message pre-filled
+- [ ] Fees: create a reminder → WhatsApp button opens `wa.me` to the parent number with the message pre-filled
+- [ ] Marks: admin adds a mark → student and parent see it in their profile
+- [ ] Ask a Question: student asks a tutor → it appears in that tutor's Questions tab → tutor replies → student sees the reply
 - [ ] Timetable: meeting link is NOT visible on public pages, only in the enrolled student's portal
-- [ ] Progress: add a Tajweed level → student sees it in My Progress
 
-## Still needs the owner
+---
 
-- Real madrasa WhatsApp number, email and phone (add in Madrasa Info)
+## 📌 Still needs the owner
+
+- Real madrasa WhatsApp number, email and phone (add in Admin → Madrasa Info)
 - Real tutor names + qualifications and the ~50 student names
-- Custom domain (if you want one instead of the Vercel link)
-- Supabase project + keys, for shared data across all devices (see “Supabase” above — without it, enquiries from another phone stay on that phone)
-- WhatsApp Business API / Twilio account, if you want fully automatic background WhatsApp sending
-- Admin PIN — set it yourself, do not share it
+- Custom domain (optional — instead of the Vercel link)
+- WhatsApp Business API / Twilio account, if fully automatic background WhatsApp sending is ever wanted (today it is one-tap `wa.me` links)
+
+---
+
+<div align="center">
+
+### 🌙 Noor Madrasa — *Ilm · Iman · Amal*
+
+**[🌐 noor-madrasa.vercel.app](https://noor-madrasa.vercel.app/)**
+
+*Made with 🤍 for the students of Noor Madrasa*
+
+</div>

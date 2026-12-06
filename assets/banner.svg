@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Noor Madrasa — Qur'an, Tajweed and Tilawah">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B2B25"/>
+      <stop offset="0.55" stop-color="#0F4C46"/>
+      <stop offset="1" stop-color="#07211D"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#D4AF37" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#D4AF37" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldText" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F5D67A"/>
+      <stop offset="0.5" stop-color="#C9A227"/>
+      <stop offset="1" stop-color="#F5D67A"/>
+    </linearGradient>
+    <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#FFF6C8" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="crescentMask">
+      <rect width="1200" height="360" fill="black"/>
+      <circle cx="150" cy="118" r="52" fill="white"/>
+      <circle cx="170" cy="102" r="46" fill="black"/>
+    </mask>
+    <clipPath id="titleClip">
+      <text x="600" y="196" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="66" font-weight="bold" letter-spacing="10">NOOR MADRASA</text>
+    </clipPath>
+    <g id="star8">
+      <rect x="-42" y="-42" width="84" height="84" fill="none" stroke="#D4AF37" stroke-width="1.6"/>
+      <rect x="-42" y="-42" width="84" height="84" fill="none" stroke="#D4AF37" stroke-width="1.6" transform="rotate(45)"/>
+    </g>
+    <path id="spark" d="M0,-11 L2.6,-2.6 L11,0 L2.6,2.6 L0,11 L-2.6,2.6 L-11,0 L-2.6,-2.6 Z" fill="#F5D67A"/>
+  </defs>
+
+  <rect width="1200" height="360" fill="url(#bg)"/>
+  <rect width="1200" height="360" fill="url(#glow)"/>
+
+  <!-- Slowly rotating Islamic geometric pattern -->
+  <g opacity="0.09">
+    <animateTransform attributeName="transform" type="rotate" from="0 960 180" to="360 960 180" dur="60s" repeatCount="indefinite"/>
+    <use href="#star8" x="0" y="0" transform="translate(960,180)"/>
+    <use href="#star8" x="0" y="0" transform="translate(960,180) scale(0.62)"/>
+    <use href="#star8" x="0" y="0" transform="translate(830,90) scale(0.5)"/>
+    <use href="#star8" x="0" y="0" transform="translate(1090,90) scale(0.5)"/>
+    <use href="#star8" x="0" y="0" transform="translate(830,270) scale(0.5)"/>
+    <use href="#star8" x="0" y="0" transform="translate(1090,270) scale(0.5)"/>
+  </g>
+
+  <!-- Gold crescent -->
+  <circle cx="150" cy="118" r="52" fill="url(#goldText)" mask="url(#crescentMask)"/>
+  <use href="#spark" transform="translate(205,72) scale(0.9)">
+    <animate attributeName="opacity" values="0.2;1;0.2" dur="2.8s" repeatCount="indefinite"/>
+  </use>
+
+  <!-- Twinkling stars -->
+  <g>
+    <use href="#spark" transform="translate(90,260) scale(0.7)"><animate attributeName="opacity" values="0.15;0.95;0.15" dur="3.1s" begin="0s" repeatCount="indefinite"/></use>
+    <use href="#spark" transform="translate(300,70) scale(0.55)"><animate attributeName="opacity" values="0.15;0.95;0.15" dur="2.4s" begin="0.6s" repeatCount="indefinite"/></use>
+    <use href="#spark" transform="translate(430,300) scale(0.8)"><animate attributeName="opacity" values="0.15;0.95;0.15" dur="3.6s" begin="1.1s" repeatCount="indefinite"/></use>
+    <use href="#spark" transform="translate(760,60) scale(0.6)"><animate attributeName="opacity" values="0.15;0.95;0.15" dur="2.9s" begin="0.3s" repeatCount="indefinite"/></use>
+    <use href="#spark" transform="translate(1120,300) scale(0.75)"><animate attributeName="opacity" values="0.15;0.95;0.15" dur="3.3s" begin="1.5s" repeatCount="indefinite"/></use>
+    <use href="#spark" transform="translate(1140,60) scale(0.5)"><animate attributeName="opacity" values="0.15;0.95;0.15" dur="2.6s" begin="0.9s" repeatCount="indefinite"/></use>
+    <use href="#spark" transform="translate(60,150) scale(0.5)"><animate attributeName="opacity" values="0.15;0.95;0.15" dur="3.0s" begin="1.8s" repeatCount="indefinite"/></use>
+  </g>
+
+  <!-- Noon mark -->
+  <circle cx="600" cy="86" r="34" fill="none" stroke="#D4AF37" stroke-width="1.6" opacity="0.85"/>
+  <circle cx="600" cy="86" r="28" fill="#D4AF37" opacity="0.14"/>
+  <text x="600" y="99" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="40" fill="#F5D67A">ن</text>
+
+  <!-- Title with gold shimmer sweep -->
+  <text x="600" y="196" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="66" font-weight="bold" letter-spacing="10" fill="url(#goldText)">NOOR MADRASA</text>
+  <g clip-path="url(#titleClip)">
+    <rect x="240" y="130" width="180" height="80" fill="url(#sweep)">
+      <animate attributeName="x" values="240;960;240" dur="5s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <line x1="480" y1="222" x2="720" y2="222" stroke="#D4AF37" stroke-width="1" opacity="0.7"/>
+  <text x="600" y="252" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" letter-spacing="5" fill="#D8C98A">QUR&#8217;AN &#183; TAJWEED &#183; TILAWAH</text>
+  <text x="600" y="286" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" letter-spacing="2" fill="#9DB8A6">Learn with Nilofar Mushtaq &#8212; Online &amp; In-Person</text>
+</svg>
