@@ -137,16 +137,24 @@ The public Ramadan page counts down live to Sehri and Iftar, shows the full 30-d
 |---|---|
 | Frontend | Vanilla HTML + CSS + JavaScript — **no framework, no build step** |
 | Styling | Hand-written CSS, liquid-glass design tokens, responsive at 360 / 390 / 414 / 1280 px |
-| Database | **Supabase** (PostgreSQL, free tier) — 14 tables, Row Level Security on, keys served at runtime by a Vercel Serverless Function (`api/config.js`) — never committed to git |
+| Database | **Supabase** (PostgreSQL, free tier) — 15 tables, Row Level Security on, keys served at runtime by a Vercel Serverless Function (`backend/config.js`, via the `api/config.js` wrapper) — never committed to git |
 | Hosting | **Vercel Hobby (free)** — static files + one serverless function, auto-deploys on every push to `main` |
 | Data fallback | Works fully on `localStorage` when Supabase is not configured; syncs to the cloud when it is |
 
 ### Project structure
 
 ```
-├── index.html            # Public pages + portal shell (hash routing)
-├── app.js                # All logic — no framework, no API keys, no secrets
-├── styles.css            # Liquid-glass UI
+├── frontend/
+│   ├── index.html        # Public pages + portal shell (hash routing)
+│   ├── app.js            # All logic — no framework, no API keys, no secrets
+│   └── styles.css        # Liquid-glass UI
+├── backend/
+│   ├── config.js         # Vercel Serverless Function — serves Supabase URL + anon key
+│   └── README.md         # What the backend is (one function, env vars, no keys in git)
+├── database/
+│   ├── schema.sql        # PostgreSQL schema — 15 tables + RLS policies
+│   └── README.md         # How to run it in the Supabase SQL Editor
+├── api/config.js         # Thin wrapper — Vercel only picks up functions from api/, so this re-exports backend/config.js
 ├── public/
 │   ├── favicon.png       # Gold ن (Noon) site icon
 │   ├── apple-touch-icon.png
@@ -158,9 +166,7 @@ The public Ramadan page counts down live to Sehri and Iftar, shows the full 30-d
 │   ├── role-tutor.svg    # Animated Tutor emblem
 │   ├── role-student.svg  # Animated Student emblem
 │   └── role-parent.svg   # Animated Parent emblem
-├── api/config.js         # Vercel Serverless Function — serves Supabase URL + anon key
-├── supabase/schema.sql   # PostgreSQL schema — 14 tables + RLS policies
-├── vercel.json           # Security headers, clean URLs
+├── vercel.json           # Security headers, clean URLs, rewrites to frontend/
 └── .env.example          # Placeholders only — no real values
 ```
 
@@ -169,10 +175,15 @@ The public Ramadan page counts down live to Sehri and Iftar, shows the full 30-d
 ## 🚀 Run locally
 
 ```bash
-npm run dev    # serves on http://localhost:5173
-# or: python3 -m http.server 5173
-npm test       # node --check app.js
+npm run dev    # serves frontend/ on http://localhost:5173
+# or: python3 -m http.server 5173 --directory frontend
+npm test       # node --check frontend/app.js backend/config.js api/config.js
 ```
+
+> Local dev note: `public/` stays at the repo root, so the favicon 404s when
+> serving only `frontend/` — cosmetic only, the site works fine. On Vercel
+> the rewrites in `vercel.json` serve `/`, `/app.js` and `/styles.css` from
+> `frontend/` and `public/` from the root, so everything resolves there.
 
 Data is cached in the browser (`localStorage`, key `noor_madrasa_db_v1`), so the site renders instantly and works offline. When Supabase is configured (below), that cache syncs to the shared cloud database — enquiries, students, attendance, homework, fees, progress, marks, questions, tutors and reviews are then the same on every device. Clearing site data clears only the local cache; the cloud copy stays.
 
@@ -197,7 +208,7 @@ If you lose the PIN, delete the `admin_pin_hash` row in Supabase → Table Edito
 This is what makes an enquiry sent from any phone show up in the admin portal. The keys are **not** baked into the files: at runtime the app calls `/api/config.js`, which reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` from Vercel env vars. Without those vars the site keeps working exactly as before, on localStorage only. The footer shows “✓ Synced — shared across devices” when Supabase is live, or “Data on this device only” when it is not.
 
 1. **Create a Supabase project** (free tier is enough): https://supabase.com → New project → pick a name, a database password (save it), a region close to India (e.g. Mumbai / Singapore) → Create.
-2. **Run the schema:** Dashboard → SQL Editor → New query → paste the whole `supabase/schema.sql` → Run. It creates all 14 tables and enables Row Level Security.
+2. **Run the schema:** Dashboard → SQL Editor → New query → paste the whole `database/schema.sql` → Run. It creates all 15 tables and enables Row Level Security.
 3. **Copy the keys:** Dashboard → Settings → API → copy the **Project URL** and the **anon / public key** (NOT the service-role key).
 4. **Set Vercel env vars:** Vercel → project `noor-madrasa` → Settings → Environment Variables → add `SUPABASE_URL` and `SUPABASE_ANON_KEY` for **Production** → Save.
 5. **Redeploy:** Vercel → Deployments → ⋯ on the latest deployment → Redeploy (env vars only apply to new deployments).

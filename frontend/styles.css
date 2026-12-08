@@ -1,0 +1,453 @@
+:root{
+  --teal:#0F4C46; --teal-2:#14655D; --teal-soft:#143A35;
+  --terra:#B96A3B; --terra-2:#D98A56; --peach:#F2C49B; --porcelain:#103B32; --porcelain-2:#0C2E28;
+  --ink:#F4F8F5; --muted:#B7CFC6; --card:rgba(255,255,255,.09); --card-border:rgba(255,255,255,.16);
+  --glass:rgba(13,48,40,.55); --on-dark:#EAF6F1; --shadow:0 10px 30px rgba(0,0,0,.35);
+  --radius:18px; --accent:var(--teal);
+  /* ---------- Liquid glass (Apple-style) ----------
+     Frosted translucent surfaces with a specular top edge, a soft inner
+     glow and a warm gold rim. --liquid is the layered sheen painted over
+     --glass; --liquid-edge is the inset highlight + drop shadow stack.
+     The glass itself is never animated (no motion cost, and nothing to
+     disable under prefers-reduced-motion); backdrop-filter stays on the
+     few large surfaces that already had it (topbar, cards, sidebar). */
+  --glass-hi:rgba(255,255,255,.16);
+  --glass-edge:rgba(255,255,255,.24);
+  --glass-gold:rgba(242,196,155,.28);
+  --liquid:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 42%,rgba(242,196,155,.06));
+  --liquid-edge:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.05),inset 1px 0 0 rgba(255,255,255,.07),inset -1px 0 0 rgba(255,255,255,.07),inset 0 0 28px rgba(255,255,255,.045),0 18px 40px rgba(0,0,0,.35);
+}
+[data-theme="dark"]{
+  --porcelain:#081F1A; --porcelain-2:#0A2A23; --ink:#EAF6F1; --muted:#A8BFB8;
+  --card:rgba(255,255,255,.06); --card-border:rgba(255,255,255,.13);
+  --glass:rgba(8,31,26,.52); --teal-soft:#143A35; --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{overflow-x:clip}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);line-height:1.55;
+  background:
+    radial-gradient(640px 420px at 88% -4%, rgba(217,138,86,.38), rgba(217,138,86,0) 62%),
+    radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.4px),
+    linear-gradient(180deg,var(--porcelain),var(--porcelain-2));
+  background-size:auto,26px 26px,auto}
+a{color:#7ED3C3}
+[data-theme="dark"] a{color:#7ED3C3}
+h1,h2,h3{line-height:1.2;margin:.2em 0 .4em}
+p{margin:.4em 0}
+button,input,select,textarea{font:inherit}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--glass-edge);background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03)),var(--card);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 2px 10px rgba(0,0,0,.22)}
+/* DROPDOWN CONTRAST FIX — native <select> popups ignore the page dark theme
+   and render on a white background, so options must be dark-on-white in ALL
+   themes. Before this fix the options inherited near-white --ink text and
+   were invisible on the white popup (only the blue-highlighted option read).
+   color-scheme:light forces the popup light in Chromium; the option colours
+   below cover Firefox/Safari too. The closed select itself keeps its dark
+   glass look — only the open list is light. Applies to every <select>:
+   Role, Course, Homework/Fees student, Progress student/area, Enquiry status. */
+select{color-scheme:light}
+select option{color:#0B2B25;background:#fff}
+select option:checked{background:#D8E8DC;color:#0B2B25}
+/* Placeholders were unstyled (browser-faded --ink) — give them an explicit
+   readable grey-green on the dark inputs, in both themes. */
+input::placeholder,textarea::placeholder{color:#9DB8AD;opacity:1}
+/* Date inputs: keep the native calendar icon light on the dark field. */
+input[type="date"]{color-scheme:dark}
+/* Error text was dark red (#B3261E) on the dark-green background (dark-on-dark).
+   Light red reads on both themes (both are deep-green here). */
+.error{color:#FFB4A8}
+.idle-note{color:#E8B84B}
+/* ---------- Login page: centered card + role emblem ---------- */
+.login-page{min-height:calc(100vh - 240px);min-height:calc(100dvh - 240px);display:flex;align-items:center;justify-content:center;padding:12px 0}
+.login-card{width:100%;max-width:520px}
+.login-card h1{text-align:center}
+.login-intro{text-align:center}
+.login-role-img{display:block;width:132px;height:132px;object-fit:cover;border-radius:28px;margin:2px auto 14px;box-shadow:0 10px 28px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.14)}
+@media (max-width:480px){ .login-role-img{width:112px;height:112px} }
+button{cursor:pointer;border:0;border-radius:999px;padding:10px 18px;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--teal);color:#fff;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(0,0,0,.22),0 6px 18px rgba(0,0,0,.32)}
+button.secondary{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03));color:var(--ink);border:1px solid var(--glass-edge);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+button.terra{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--terra)}
+button.danger{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 48%),#B3261E}
+button:disabled{opacity:.55;cursor:not-allowed}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 18px;background:rgba(10,42,35,.55);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border-bottom:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.28);transform:translateZ(0)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--ink);text-decoration:none;margin-right:auto;min-width:0}
+.brand .logo{width:40px;height:40px;border-radius:12px;background:#fff;color:#0F4C46;display:grid;place-items:center;font-size:22px}
+.brand img.logo{object-fit:cover;background:transparent;padding:0}
+.brand-text{display:flex;flex-direction:column;line-height:1.05}
+.brand-bismillah{font-family:Georgia,'Times New Roman',serif;font-size:11px;color:#C9D8CE;letter-spacing:.02em}
+.brand-name{font-family:Georgia,'Times New Roman',serif;font-size:22px;color:#fff}
+/* ---------- Hamburger menu (replaces the old horizontal nav row) ----------
+   Button: frosted glass circle at the LEFT of the header, first row, all
+   widths. Panel: vertical liquid-glass dropdown anchored under the button
+   on the left. Portal Login is NOT in the panel — it stays as the peach
+   pill at the top right (a.header-login). */
+.hamburger{flex:0 0 auto;width:40px;height:40px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.03)),var(--glass);border:1px solid var(--glass-edge);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 4px 14px rgba(0,0,0,.28)}
+.hamburger span{display:block;width:18px;height:2px;border-radius:2px;background:#EAF6F1;transition:transform .2s ease,opacity .2s ease}
+.hamburger.open span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.hamburger.open span:nth-child(2){opacity:0}
+.hamburger.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.hamburger:focus-visible,.ham-menu a:focus-visible{outline:2px solid #F2C49B;outline-offset:2px}
+.ham-menu{position:absolute;top:calc(100% + 10px);left:18px;width:min(280px,calc(100vw - 36px));padding:8px;background:var(--liquid),var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glass-edge);border-radius:var(--radius);box-shadow:var(--liquid-edge);z-index:30}
+.ham-menu.hidden{display:none}
+.ham-menu a{display:block;padding:12px 14px;border-radius:12px;text-decoration:none;color:#EAF6F1;font-weight:600}
+.ham-menu a:hover{background:rgba(255,255,255,.10)}
+.ham-menu a.active{background:linear-gradient(180deg,#fff,rgba(255,255,255,.88));color:#0F4C46;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 14px rgba(0,0,0,.28)}
+/* Portal Login pill in the header's first row (separate from the nav):
+   on desktop it sits at the right end of the same top row, after the nav
+   links; on phones it stays in that first row next to the Theme button,
+   so it is always visible without swiping. */
+/* NOTE: selector is `a.header-login`, not `.header-login` — the global
+   `[data-theme="dark"] a{color:#7ED3C3}` rule (specificity 0,1,1) beats a
+   plain class (0,1,0) and turned the pill text light teal on peach,
+   nearly unreadable. The element selector raises this to 0,1,1 and,
+   coming later in the file, wins. */
+a.header-login{display:inline-flex;align-items:center;flex:0 0 auto;padding:8px 14px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),var(--peach);color:#1F2A26;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.28)}
+.header-login.active{box-shadow:0 0 0 2px #fff inset}
+/* ---------- Header user chip (logged in) ----------
+   Replaces the Portal Login pill while someone is logged in: name +
+   role in a peach chip that links to the portal, with a ▾ button
+   opening a small menu (My Portal / Log out). Same peach glass look
+   as the login pill. The dropdown is right-aligned under the chip. */
+.user-chip-wrap{position:relative;display:flex;align-items:center;flex:0 0 auto;min-width:0}
+a.user-chip{display:inline-flex;align-items:center;gap:8px;max-width:280px;padding:8px 12px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),var(--peach);color:#1F2A26;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.28)}
+.user-chip-name{overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.user-chip-role{font-size:11px;letter-spacing:.06em;background:rgba(15,76,70,.16);color:#0F4C46;border-radius:999px;padding:2px 7px;flex:0 0 auto}
+.user-chip-caret{flex:0 0 auto;width:32px;height:32px;padding:0;margin-left:5px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),var(--peach);color:#1F2A26;font-size:13px;font-weight:800;border:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 14px rgba(0,0,0,.28)}
+.user-chip-caret:focus-visible,.user-menu a:focus-visible,.user-menu button:focus-visible{outline:2px solid #F2C49B;outline-offset:2px}
+.user-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:170px;padding:6px;background:var(--liquid),var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glass-edge);border-radius:14px;box-shadow:var(--liquid-edge);z-index:30}
+.user-menu.hidden{display:none}
+.user-menu a{display:block;padding:10px 12px;border-radius:10px;text-decoration:none;color:#EAF6F1;font-weight:600}
+.user-menu a:hover{background:rgba(255,255,255,.10)}
+.user-menu button{display:block;width:100%;text-align:left;background:transparent;color:#EAF6F1;border:0;border-radius:10px;padding:10px 12px;font-weight:600;box-shadow:none}
+.user-menu button:hover{background:rgba(255,255,255,.10)}
+.theme-btn{margin-left:6px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 32px}
+.hero{border-radius:0;padding:56px 26px 48px;background:radial-gradient(640px 320px at 50% 0%,rgba(242,196,155,.13),rgba(242,196,155,0) 70%),radial-gradient(480px 260px at 50% 100%,rgba(255,255,255,.06),rgba(255,255,255,0) 70%);color:#fff;box-shadow:none;text-align:center}
+.hero .bismillah{font-family:Georgia,'Times New Roman',serif;font-size:clamp(22px,3.4vw,30px);color:#D8E8DC;margin-bottom:20px}
+.hero h1,.hero-title{font-family:Georgia,'Times New Roman',serif;font-weight:600;font-size:clamp(48px,9vw,84px);margin:.1em 0 .05em;background:linear-gradient(92deg,#CDE8D8 10%,#F2E3C8 55%,#F2C49B 95%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.hero-motto{letter-spacing:.45em;font-weight:700;color:#E8D9B8;font-size:15px;margin:.4em 0 1em}
+.hero-sub{color:#EAF6F1;max-width:640px;margin:0 auto}
+.hero-teacher{color:#C9D8CE;margin-top:14px}
+.hero .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px;justify-content:center}
+.hero .btn-light{background:linear-gradient(180deg,#fff,rgba(255,255,255,.9));color:#0F4C46;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 6px 18px rgba(0,0,0,.3)}
+.hero .btn-ghost{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.btn-peach{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 55%),var(--peach)!important;color:#1F2A26;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 18px rgba(0,0,0,.3)}
+.btn-glass{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06))!important;color:#fff!important;border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.badge{display:inline-block;padding:7px 16px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3);color:#F2C49B;font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.grid{display:grid;gap:14px}
+.grid.cols2{grid-template-columns:repeat(2,1fr)}
+.grid.cols3{grid-template-columns:repeat(3,1fr)}
+.grid.cols4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--liquid),var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glass-edge);border-radius:var(--radius);padding:18px;box-shadow:var(--liquid-edge)}
+/* PERF (no look change): skip rasterising off-screen grid cards until
+   they are scrolled near — the browser renders them the moment they
+   approach the viewport, so the page looks identical but initial render
+   and scroll do far less paint work. contain-intrinsic-size keeps the
+   scrollbar stable while a card is skipped (auto = remember its real
+   size once rendered). */
+.grid .card{content-visibility:auto;contain-intrinsic-size:auto 300px}
+.card h3{margin-top:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.stat-num{font-size:34px;font-weight:800;line-height:1}
+.pill{display:inline-block;padding:4px 10px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.18);color:#BFE9DC;font-weight:700;font-size:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+[data-theme="dark"] .pill{color:#8FE3D2}
+.pill.warn{background:rgba(217,138,86,.28);color:#F2C49B}
+.pill.ok{background:rgba(120,200,160,.22);color:#9FE8C8}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--card-border);vertical-align:top}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tabs button{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--card);color:var(--ink);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.tabs button.active{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--teal);color:#fff;border-color:var(--teal);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* Admission phone field: the chosen country's dial code (+91, +971, …)
+   sits in a fixed pill next to the number input, and updates when the
+   Country dropdown changes. */
+.phone-row{display:flex;gap:8px;align-items:stretch}
+.phone-row .phone-code{display:grid;place-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--glass-edge);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--card);color:var(--ink);font-weight:700;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.phone-row input{flex:1;min-width:0}
+label{font-weight:700;font-size:13px;display:block;margin:12px 0 5px}
+.checkbox-row{display:flex;gap:10px;align-items:flex-start;margin:12px 0}
+.checkbox-row input{width:auto;margin-top:4px}
+/* Subjects checkboxes in the Add/Edit student form (admin assigns
+   which subjects each student takes): two columns on desktop, one
+   column on phones so nothing overflows. */
+.subj-checks{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:6px}
+.subj-checks label{display:flex;gap:8px;align-items:center;font-weight:400;margin:0}
+.subj-checks input{width:auto;margin:0}
+.footer{margin-top:40px;padding:26px 18px;border-top:1px solid var(--card-border);color:var(--muted)}
+.footer a{color:inherit}
+/* No bottom navigation bar anywhere: the top nav carries all pages on
+   every screen size. This guard hides any bottomnav markup if it ever
+   reappears (e.g. from a cached copy). */
+/* Home-page sections (as in the Muse artifact): trust strip, programme
+   cards, learning pathway, FAQ accordions, hadith band. */
+.section-label{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#F2C49B;font-weight:700;margin:0 0 4px}
+.trust-strip{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.trust-strip span{background:var(--liquid),var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glass-edge);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:var(--liquid-edge)}
+.programme{display:flex;gap:12px;align-items:flex-start}
+.programme-icon{font-size:22px;line-height:1.2;flex:0 0 auto}
+.programme p{margin:.2em 0 0}
+.pathway{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pathway li{display:flex;gap:10px;align-items:center;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--card);border:1px solid var(--glass-edge);border-radius:12px;padding:10px 14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.step-num{font-size:12px;font-weight:700;color:#F2C49B;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.faq{border-bottom:1px solid var(--card-border);padding:6px 0}
+.faq summary{cursor:pointer;font-weight:700;padding:6px 0}
+.faq p{margin:.3em 0 .6em}
+/* ---------- Courses page ----------
+   Only the IDEA is taken from the reference screenshot the user sent
+   (course cards with real titles and real details, so the site reads
+   like a real madrasa, not AI-made). The layout, colours, header and
+   card style are Noor Madrasa's own — dark deep-green glass, same fonts,
+   same .card look as the rest of the site. Filters are a horizontal row
+   of pills, like the site's own tab buttons; no sidebar, nothing copied
+   from the reference. */
+.course-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.filter-btn{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--card);color:var(--ink);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.filter-btn:hover{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)),var(--card)}
+.filter-btn.active{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--teal);color:#fff;border-color:var(--teal);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.course-grid{align-items:start}
+.course-card{display:flex;flex-direction:column;gap:2px}
+.course-card h3{margin:.3em 0 .2em}
+.course-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.course-tag{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#7ED3C3;font-weight:700}
+.enrol-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(120,200,160,.22);border:1px solid rgba(255,255,255,.14);color:#9FE8C8;font-weight:700;font-size:12px;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.course-icon{font-size:26px;line-height:1.2}
+.course-card a{margin-top:auto;padding-top:10px}
+@media(max-width:760px){
+  .course-filters{gap:6px}
+}
+.hadith-band{text-align:center;border-radius:var(--radius);padding:26px 20px;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 40%),linear-gradient(135deg,rgba(185,106,59,.35),rgba(15,76,70,.55));border:1px solid var(--glass-edge);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 18px 40px rgba(0,0,0,.35)}
+.hadith-band p{margin:.2em 0}
+.hadith-band p:first-child{font-family:Georgia,'Times New Roman',serif;font-size:clamp(18px,3vw,24px)}
+.review-shot{width:100%;border-radius:12px;border:1px solid var(--glass-edge);margin-top:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 24px rgba(0,0,0,.3)}
+.card.banner{border-color:rgba(242,196,155,.6);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(185,106,59,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 18px 40px rgba(0,0,0,.35)}
+.card.overdue{border-color:rgba(224,120,86,.75)}
+.trend-bar.good{background:linear-gradient(180deg,#2E8B6A,#0F4C46)}
+.trend-bar.mid{background:linear-gradient(180deg,#D9A441,#B96A3B)}
+.trend-bar.low{background:linear-gradient(180deg,#E07856,#B3261E)}
+@media(max-width:760px){
+  .trust-strip{justify-content:flex-start}
+  .trust-strip span{font-size:12px;padding:7px 11px}
+}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05)),rgba(20,33,31,.85);color:#fff;padding:10px 16px;border-radius:999px;z-index:50;border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),var(--shadow)}
+.hidden{display:none!important}
+.stars{color:#E8B07D;letter-spacing:2px}
+.progress-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.progress-bar i{display:block;height:100%;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 45%),linear-gradient(90deg,var(--teal),var(--terra))}
+/* ---------- Mobile (phone) fixes ----------
+   Desktop look is untouched — everything below is max-width only.
+   Fixes the issues seen on the user's 720px phone screenshot:
+   1. badge wrapping mid-phrase, 2. oversized hero title, 3. top nav
+   (no bottom bar anymore) as a scrollable straight row, 4. crowded
+   header, 5. any horizontal overflow. */
+@media(max-width:760px){
+  html,body{overflow-x:hidden;overflow-x:clip}
+  .grid.cols2,.grid.cols3,.grid.cols4{grid-template-columns:1fr}
+  .grid>*{min-width:0}
+  .card{min-width:0}
+  .form-row{grid-template-columns:1fr}
+  /* 3. Header is ONE row on phones too: hamburger (left), brand, Portal
+     Login (top right), Theme icon. No second nav row anymore — the pages
+     live in the hamburger dropdown. Nothing wraps, nothing scrolls off. */
+  .topbar{flex-wrap:nowrap}
+  .hamburger{width:36px;height:36px}
+  .ham-menu{left:12px;top:calc(100% + 8px)}
+  /* Portal Login stays in the first header row, at the top right next
+     to the Theme icon button — never scrolled off. Brand takes the
+     remaining space and pushes both to the right. */
+  .header-login{order:2;font-size:13px;padding:7px 11px}
+  .theme-btn{order:2}
+  /* 5. Compact header: smaller logo/title, icon-only Theme button */
+  .topbar{gap:8px;padding:8px 12px}
+  .brand{gap:8px;flex:1 1 auto;min-width:0}
+  .brand .logo{width:32px;height:32px;border-radius:10px;font-size:18px;flex:0 0 auto}
+  .brand-bismillah{font-size:9px}
+  .brand-name{font-size:18px;white-space:nowrap}
+  .theme-btn{margin-left:0;padding:8px 10px;font-size:0;line-height:1}
+  .theme-btn::after{content:"◐";font-size:17px}
+  /* 1. Badge fits on one line on phones (smaller font/spacing, no wrap) */
+  .badge{font-size:11px;letter-spacing:.06em;padding:6px 12px;white-space:nowrap;max-width:100%}
+  /* 2. Hero title scales down so "Noor Madrasa" fits on one line */
+  .hero{padding:32px 16px 36px}
+  .hero h1,.hero-title{font-size:clamp(34px,8.5vw,52px);line-height:1.08;text-wrap:balance}
+  .hero .bismillah{font-size:clamp(19px,3vw,24px);margin-bottom:14px}
+  .hero-motto{letter-spacing:.3em;font-size:13px}
+  .hero-sub{font-size:15px;overflow-wrap:break-word}
+  .hero-teacher{overflow-wrap:break-word}
+  .hero .cta-row{gap:10px;margin-top:22px}
+  .hero .cta-row a{max-width:100%}
+  .hero .cta-row button{max-width:100%}
+  /* 4. No bottom bar anymore, so no extra bottom padding is needed. */
+  .wrap{padding:16px 14px 24px}
+  .toast{bottom:20px;max-width:calc(100vw - 32px);text-align:center}
+  th,td{padding:8px 6px;font-size:14px}
+}
+@media(max-width:480px){
+  /* 1. Badge: even smaller so it stays on one line at 360px */
+  .badge{font-size:10.5px;letter-spacing:.05em;padding:6px 10px}
+  /* 2. Hero title: smaller cap for narrow phones */
+  .hero h1,.hero-title{font-size:clamp(32px,9vw,44px)}
+  /* Buttons stack full-width and centred, no overflow */
+  .hero .cta-row{flex-direction:column;align-items:center}
+  .hero .cta-row a{width:100%;max-width:320px}
+  .hero .cta-row a button{width:100%}
+  .brand-name{font-size:17px}
+  /* Subjects checkboxes: one column on narrow phones */
+  .subj-checks{grid-template-columns:1fr}
+  /* Tighter header gaps so hamburger + brand + Portal Login + Theme
+     icon all fit on one row at 360px. */
+  .topbar{gap:6px;padding:8px 10px}
+  .header-login{font-size:12px;padding:7px 9px}
+}
+
+/* ---------- Logged-in portal: management sidebar layout ----------
+   Matches the Muse artifact dashboard: a sidebar with the user's
+   name/role at the top, the section links, and Log out at the bottom.
+   The public top nav is untouched — this sidebar is only inside the
+   logged-in portal. On phones the sidebar becomes a horizontal scroll
+   row at the top of the portal content (never a bottom bar). */
+.portal-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}
+.portal-sidebar{position:sticky;top:76px;background:var(--liquid),var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--glass-edge);border-radius:var(--radius);padding:14px;box-shadow:var(--liquid-edge)}
+.portal-user{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:4px 4px 12px;border-bottom:1px solid var(--card-border);margin-bottom:12px}
+.portal-nav{display:flex;flex-direction:column;gap:4px}
+.portal-nav button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:1px solid transparent;border-radius:12px;padding:9px 12px;font-weight:600}
+.portal-nav button:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
+.portal-nav button.active{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 48%),var(--teal);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+/* New-enquiry notification badge on the Enquiries sidebar button:
+   small terracotta-red pill in the site's glass look; on the active
+   (teal) button it flips to white with dark red text so it stays readable. */
+.nav-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#D95B3F;color:#fff;font-size:12px;font-weight:800;line-height:1;margin-left:6px;vertical-align:middle}
+.portal-nav button.active .nav-badge{background:#fff;color:#B3261E}
+.portal-logout{width:100%;margin-top:12px}
+.portal-main{min-width:0}
+/* Attendance Trend — plain CSS bars from real attendance data */
+.trend-chart{display:flex;align-items:flex-end;gap:10px;height:140px;padding-top:8px}
+.trend-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
+.trend-bar{width:100%;max-width:34px;border-radius:8px 8px 0 0;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,0) 30%),linear-gradient(180deg,var(--teal-2),var(--teal));box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.trend-num{font-size:12px;font-weight:700;color:var(--ink)}
+.trend-day{font-size:11px;color:var(--muted)}
+/* Students by Class — counts per class from real data */
+.class-row{display:grid;grid-template-columns:minmax(0,1fr) 1fr 28px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--card-border)}
+.class-row:last-child{border-bottom:0}
+.class-name{overflow-wrap:break-word}
+.class-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.class-bar i{display:block;height:100%;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 45%),linear-gradient(90deg,var(--teal),var(--terra))}
+@media(max-width:760px){
+  /* SAME left-sidebar layout as desktop (user requirement — no
+     horizontal tab row on phones). The sidebar stays on the left,
+     narrower, and both grid children keep min-width:0 so the content
+     shrinks to the viewport instead of being clipped at the right
+     edge (the bug in the user's phone screenshot: "Mark Today's A…",
+     "Needs attentio…", "Attendance Tre…" cut off). Cards stack in one
+     column and long text wraps, so nothing overflows. The sidebar is
+     position:static on phones (it is taller than a phone viewport, so
+     a sticky one would hide its Log out button until the page end). */
+  .portal-layout{grid-template-columns:168px minmax(0,1fr);gap:12px}
+  .portal-sidebar{position:static;padding:10px;min-width:0}
+  .portal-user{flex-direction:column;align-items:flex-start;gap:4px;padding:2px 2px 10px;min-width:0}
+  .portal-user strong{overflow-wrap:break-word}
+  .portal-nav{flex-direction:column;min-width:0}
+  .portal-nav button{width:100%;white-space:normal;text-align:left;padding:8px 10px;font-size:14px;overflow-wrap:break-word}
+  .portal-logout{width:100%;margin-top:10px}
+  .portal-main{min-width:0}
+  .trend-chart{height:120px;gap:6px}
+  .trend-day{font-size:10px}
+}
+@media(max-width:480px){
+  .portal-layout{grid-template-columns:136px minmax(0,1fr);gap:10px}
+  .portal-sidebar{padding:8px}
+  .portal-nav button{font-size:13px;padding:8px}
+  /* Logged in: the header must fit hamburger + logo + name/role chip
+     + ▾ + Theme on one 360px row — hide the brand words (the ن logo
+     icon stays) so the chip fits without wrapping. */
+  body.logged-in .brand-text{display:none}
+  a.user-chip{max-width:170px;padding:7px 10px;font-size:13px}
+  .user-chip-name{max-width:90px}
+}
+
+/* ---------- Ramadan Timetable page ----------
+   The 30-day table scrolls horizontally inside its card on phones —
+   it never makes the page itself overflow. Today's row is highlighted
+   in gold so it is easy to find. */
+.ramadan-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ramadan-table-wrap table{min-width:560px}
+tr.ramadan-today{background:rgba(242,196,155,.16)}
+tr.ramadan-today td{border-bottom-color:rgba(242,196,155,.45)}
+.ramadan-table-wrap input[type="time"]{width:auto;min-width:110px;padding:7px 9px}
+
+/* ---------- Islamic cursor animation ----------
+   Brief fading gold sparkles + an 8-point star ripple on click.
+   The layer and every particle are pointer-events:none, so clicks are
+   never blocked. NOT a persistent object following the cursor — each
+   particle lives under a second and is then removed. Disabled entirely
+   under prefers-reduced-motion; never initialised on touch devices
+   (see initCursorFx in app.js). */
+#cursorFx{position:fixed;inset:0;pointer-events:none;z-index:45;overflow:hidden;transform:translateZ(0)}
+.fx-spark{position:absolute;pointer-events:none;color:#E8C47C;text-shadow:0 0 6px rgba(232,196,124,.75);animation:fxSpark .8s ease-out forwards;will-change:transform,opacity;line-height:1}
+@keyframes fxSpark{
+  0%{opacity:.95;transform:translate(-50%,-50%) scale(.55) rotate(0deg)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--fx-dx,0px)),calc(-50% + var(--fx-dy,-12px))) scale(1.1) rotate(45deg)}
+}
+.fx-ripple{position:absolute;pointer-events:none;animation:fxRipple .85s ease-out forwards;will-change:transform,opacity;line-height:0}
+@keyframes fxRipple{
+  0%{opacity:.9;transform:translate(-50%,-50%) scale(.25)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}
+}
+@media (prefers-reduced-motion: reduce){
+  .fx-spark,.fx-ripple{display:none!important}
+}
+
+/* ---------- Animated background: twinkling dots + floating Islamic shapes ----------
+   The dark-green background keeps its own dot grid (body background). Two
+   extra sparse dot layers pulse gently out of phase, like twinkling stars,
+   and a few small gold crescents/stars drift slowly behind the content
+   (#bgFloat, built by initBackgroundFx in app.js). Everything is
+   opacity/transform only, the floating shapes are capped at 20, and the
+   layers sit at z-index:-1 so they never cover text or cards. Each shape
+   also twinkles gently (bgTwinkle, its own staggered duration/delay) so
+   the sky feels alive — light and slow, never a strobe. Disabled
+   under prefers-reduced-motion; paused while the tab is hidden. */
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background-repeat:repeat;transform:translateZ(0)}
+body::before{background-image:radial-gradient(rgba(255,255,255,.5) 1px,transparent 1.5px);background-size:104px 104px;animation:bgTwinkleA 5.5s ease-in-out infinite alternate}
+body::after{background-image:radial-gradient(rgba(232,196,124,.55) 1.2px,transparent 1.7px);background-size:104px 104px;background-position:52px 26px;animation:bgTwinkleB 7.5s ease-in-out -3s infinite alternate}
+@keyframes bgTwinkleA{from{opacity:.15}to{opacity:.75}}
+@keyframes bgTwinkleB{from{opacity:.7}to{opacity:.12}}
+#bgFloat{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden;transform:translateZ(0)}
+.bg-shape{position:absolute;color:#E8C47C;line-height:1;animation:bgFloat var(--bg-dur,12s) ease-in-out var(--bg-delay,0s) infinite alternate,bgTwinkle var(--bg-tw,3.5s) ease-in-out var(--bg-twd,0s) infinite;will-change:transform,opacity}
+@keyframes bgFloat{
+  from{transform:translate3d(0,0,0) rotate(-4deg)}
+  to{transform:translate3d(0,-18px,0) rotate(6deg)}
+}
+@keyframes bgTwinkle{
+  from{opacity:var(--bg-op,.15)}
+  50%{opacity:calc(var(--bg-op,.15)*.35)}
+  to{opacity:var(--bg-op,.15)}
+}
+body.bg-fx-paused::before,body.bg-fx-paused::after,body.bg-fx-paused .bg-shape{animation-play-state:paused}
+@media (prefers-reduced-motion: reduce){
+  body::before,body::after,#bgFloat{display:none!important}
+}
+
+/* Role avatar in the header chip + portal sidebar (reuses the login
+   role images): circular, thin gold ring, soft glow — liquid glass. */
+.user-chip-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 auto;cursor:pointer;box-shadow:0 0 0 1px rgba(255,215,160,.9),0 0 10px rgba(242,196,155,.55)}
+.portal-user-row{display:flex;align-items:center;gap:10px}
+.portal-user-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;box-shadow:0 0 0 1px rgba(255,215,160,.85),0 0 12px rgba(242,196,155,.45)}
+/* Marks tables (profile + Marks tab). */
+.marks-table{width:100%;border-collapse:collapse}
+.marks-table th,.marks-table td{padding:8px 6px;border-bottom:1px solid var(--card-border);text-align:left}
+.marks-table th{font-size:12px;letter-spacing:.04em;color:var(--muted)}
+@media (max-width:760px){ .user-chip-avatar{width:26px;height:26px} .user-chip-name{max-width:64px} }
+/* Wide tables (marks) scroll inside their card on phones instead of
+   pushing the page wider than the viewport. */
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+/* Prayer timings + Dua of the day */
+.prayer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.prayer-tile{padding:12px 8px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.16);text-align:center}
+.prayer-tile.next{border-color:#E8C86A;box-shadow:0 0 0 1px #E8C86A,0 0 18px rgba(232,200,106,.25)}
+.prayer-name{font-size:13px;font-weight:700;opacity:.8}
+.prayer-time{font-size:22px;font-weight:800;margin-top:2px}
+.dua-card .dua-arabic{font-size:24px;line-height:1.9;text-align:right}
+@media (max-width:480px){ .prayer-grid{grid-template-columns:repeat(2,1fr)} }
